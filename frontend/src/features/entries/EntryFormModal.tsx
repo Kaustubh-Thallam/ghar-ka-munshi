@@ -1,0 +1,174 @@
+import { useEffect, useState } from "react";
+import { format } from "date-fns";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Sheet } from "@/components/ui/Sheet";
+import type { EntryType, HouseholdEntry } from "@/types/domain";
+
+interface EntryFormModalProps {
+  isOpen: boolean;
+  editingEntry: HouseholdEntry | null;
+  onClose: () => void;
+  onSave: (data: {
+    type: EntryType;
+    title: string;
+    description: string;
+    amountMinor: number | null;
+    counterparty: string | null;
+    entryDate: string;
+    dueDate: string | null;
+  }) => void;
+}
+
+const ENTRY_TYPE_OPTIONS: { value: EntryType; label: string }[] = [
+  { value: "gas_booked", label: "Gas Booked" },
+  { value: "gas_delivered", label: "Gas Delivered" },
+  { value: "money_lent", label: "Money Lent" },
+  { value: "money_borrowed", label: "Money Borrowed" },
+  { value: "money_repayment", label: "Money Repayment" },
+  { value: "bill_due", label: "Bill Due" },
+  { value: "bill_paid", label: "Bill Paid" },
+  { value: "health_note", label: "Health Note" },
+  { value: "document_location", label: "Document Location" },
+  { value: "service_visit", label: "Service Visit" },
+  { value: "general_note", label: "General Note" },
+];
+
+export function EntryFormModal({
+  isOpen,
+  editingEntry,
+  onClose,
+  onSave,
+}: EntryFormModalProps) {
+  const [type, setType] = useState<EntryType>("general_note");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [amountRupees, setAmountRupees] = useState("");
+  const [counterparty, setCounterparty] = useState("");
+  const [entryDate, setEntryDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [dueDate, setDueDate] = useState("");
+
+  useEffect(() => {
+    if (editingEntry) {
+      setType(editingEntry.type);
+      setTitle(editingEntry.title);
+      setDescription(editingEntry.description || "");
+      setAmountRupees(editingEntry.amountMinor ? String(editingEntry.amountMinor / 100) : "");
+      setCounterparty(editingEntry.counterparty || "");
+      setEntryDate(editingEntry.entryDate);
+      setDueDate(editingEntry.dueDate || "");
+    } else {
+      setType("general_note");
+      setTitle("");
+      setDescription("");
+      setAmountRupees("");
+      setCounterparty("");
+      setEntryDate(format(new Date(), "yyyy-MM-dd"));
+      setDueDate("");
+    }
+  }, [editingEntry, isOpen]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    const num = Number(amountRupees);
+    const amountMinor =
+      amountRupees.trim() !== "" && Number.isFinite(num) ? Math.round(num * 100) : null;
+
+    onSave({
+      type,
+      title: title.trim(),
+      description: description.trim(),
+      amountMinor,
+      counterparty: counterparty.trim() || null,
+      entryDate,
+      dueDate: dueDate || null,
+    });
+    onClose();
+  };
+
+  return (
+    <Sheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title={editingEntry ? "Edit Ledger Record" : "Add New Ledger Record"}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <label htmlFor="entry-type" className="block text-sm font-medium text-deep-brown-800">
+            Category
+          </label>
+          <select
+            id="entry-type"
+            value={type}
+            onChange={(e) => setType(e.target.value as EntryType)}
+            className="w-full h-12 rounded-xl border border-deep-brown-200 bg-cream-50 px-3.5 text-deep-brown-900 focus:border-saffron-500 focus:bg-white"
+          >
+            {ENTRY_TYPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <Input
+          label="Title"
+          placeholder="e.g., BESCOM Electricity Bill"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+        />
+
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            label="Amount (₹)"
+            type="number"
+            min="0"
+            placeholder="Optional"
+            value={amountRupees}
+            onChange={(e) => setAmountRupees(e.target.value)}
+          />
+          <Input
+            label="Person / Biller"
+            placeholder="e.g., Ravi"
+            value={counterparty}
+            onChange={(e) => setCounterparty(e.target.value)}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            label="Date"
+            type="date"
+            value={entryDate}
+            onChange={(e) => setEntryDate(e.target.value)}
+          />
+          <Input
+            label="Due Date"
+            type="date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+          />
+        </div>
+
+        <Input
+          label="Details / Notes"
+          placeholder="Where kept, instructions, or context"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+
+        <div className="flex items-center gap-2.5 pt-2">
+          <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" className="flex-1">
+            {editingEntry ? "Save Changes" : "Add Record"}
+          </Button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
