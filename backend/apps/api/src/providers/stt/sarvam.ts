@@ -19,8 +19,9 @@ export function createSarvamSttProvider(env: Env): SttProvider {
   return {
     async transcribe(input: SttTranscribeInput): Promise<SttTranscribeResult> {
       const form = new FormData();
+      const baseMime = (input.mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
       const blob = new Blob([new Uint8Array(input.buffer)], {
-        type: input.mimeType || 'audio/webm',
+        type: baseMime,
       });
       form.append('file', blob, input.filename || 'voice.webm');
       form.append('model', env.SARVAM_STT_MODEL);
