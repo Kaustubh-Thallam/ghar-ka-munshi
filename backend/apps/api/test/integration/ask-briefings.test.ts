@@ -1,0 +1,246 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { inArray } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../../src/app.js';
+import { parseEnv, type Env } from '../../src/config/env.js';
+import { createDb, type DbHandle } from '../../src/db/client.js';
+import { households } from '../../src/db/schema.js';
+import { type Clock } from '../../src/lib/clock.js';
+import { createAppEventBus } from '../../src/lib/events.js';
+
+if (!process.env.DATABASE_URL && typeof process.loadEnvFile === 'function') {
+  const envPath = path.resolve(import.meta.dirname, '../../../../../.env');
+  if (existsSync(envPath)) {
+    process.loadEnvFile(envPath);
+  }
+}
+
+const HAS_DB = Boolean(process.env.DATABASE_URL);
+
+function makeTestEnv(): Env {
+  return parseEnv({
+    NODE_ENV: 'test',
+    PORT: '8080',
+    PUBLIC_API_URL: 'http://localhost:8080',
+    WEB_ORIGIN: 'http://localhost:5173',
+    DATABASE_URL: process.env.DATABASE_URL!,
+    JWT_SECRET: 'a'.repeat(64),
+    TTS_URL_SIGNING_SECRET: 'b'.repeat(32),
+    DEFAULT_TIMEZONE: 'Asia/Kolkata',
+    USE_FAKE_PROVIDERS: 'true',
+  });
+}
+
+function cookieHeader(res: { headers: Record<string, unknown> }): string {
+  const sc = res.headers['set-cookie'];
+  const list = Array.isArray(sc) ? sc : sc ? [String(sc)] : [];
+  for (const item of list) {
+    const m = item.match(/^gkm_session=([^;]+)/);
+    if (m?.[1]) {
+      return `gkm_session=${m[1]}`;
+    }
+  }
+  return '';
+}
+
+describe.skipIf(!HAS_DB)('Ask & Briefings pipelines (M6)', () => {
+  let dbHandle: DbHandle;
+  const createdHouseholdIds: string[] = [];
+
+  beforeAll(() => {
+    dbHandle = createDb(process.env.DATABASE_URL!);
+  });
+
+  afterAll(async () => {
+    if (createdHouseholdIds.length > 0) {
+      await dbHandle.db
+        .delete(households)
+        .where(inArray(households.id, createdHouseholdIds));
+    }
+    await dbHandle.close();
+  });
+
+  it('answers grounded household questions with citations, triggers fallback on hallucination, and isolates tenants', async () => {
+    const clock: Clock = { now: () => new Date('2026-11-29T08:00:00Z') };
+    const app = await buildApp({ env: makeTestEnv(), db: dbHandle.db, clock });
+
+    const hhARes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/households',
+      payload: { householdName: 'Ask Home A', displayName: 'Amma', pin: '4829', replyLanguage: 'en-IN' },
+    });
+    const hhA = hhARes.json().data.household;
+    createdHouseholdIds.push(hhA.id);
+    const cookieA = cookieHeader(hhARes);
+
+    const hhBRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/households',
+      payload: { householdName: 'Ask Home B', displayName: 'Meena', pin: '5931', replyLanguage: 'en-IN' },
+    });
+    const hhB = hhBRes.json().data.household;
+    createdHouseholdIds.push(hhB.id);
+    const cookieB = cookieHeader(hhBRes);
+
+    // Seed entry in Household A
+    const createLoanRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie: cookieA },
+      payload: {
+        type: 'money_lent',
+        title: 'Lent ₹500 to Ravi',
+        contactName: 'Ravi',
+        amountMinor: 50000,
+        eventDate: '2026-11-25',
+      },
+    });
+    const loanEntry = createLoanRes.json().data;
+
+    // Grounded Ask in Household A
+    const askRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ask',
+      headers: { cookie: cookieA },
+      payload: { question: 'Who owes us money?' },
+    });
+    expect(askRes.statusCode).toBe(200);
+    const answer = askRes.json().data;
+    expect(answer.grounded).toBe(true);
+    expect(answer.answerText).toContain('500');
+    expect(answer.citedEntries.some((e: { id: string }) => e.id === loanEntry.id)).toBe(true);
+    expect(answer.tts?.url).toContain('/api/v1/tts/');
+
+    // Ungrounded LLM response triggers deterministic fallback without hallucinated amount
+    const badAskRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ask',
+      headers: { cookie: cookieA },
+      payload: { question: 'Who owes us money? __FAKE_UNGROUNDED_ASK__' },
+    });
+    expect(badAskRes.statusCode).toBe(200);
+    expect(badAskRes.json().data.grounded).toBe(false);
+    expect(badAskRes.json().data.answerText).not.toContain('99999');
+    expect(badAskRes.json().data.answerText).toContain('500');
+
+    // Household B must NOT see Household A's records
+    const askBRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ask',
+      headers: { cookie: cookieB },
+      payload: { question: 'Who owes us money?' },
+    });
+    expect(askBRes.statusCode).toBe(200);
+    expect(askBRes.json().data.citedEntries).toEqual([]);
+
+    await app.close();
+  });
+
+  it('builds 5-priority morning briefing capped at 5 items / 60 words, caches in memory, and invalidates on mutation', async () => {
+    const clock: Clock = { now: () => new Date('2026-11-29T08:00:00Z') };
+    const events = createAppEventBus();
+    const app = await buildApp({ env: makeTestEnv(), db: dbHandle.db, clock, events });
+
+    const hhRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/households',
+      payload: { householdName: 'Brief Home', displayName: 'Amma', pin: '4829', replyLanguage: 'en-IN' },
+    });
+    const hh = hhRes.json().data.household;
+    createdHouseholdIds.push(hh.id);
+    const cookie = cookieHeader(hhRes);
+
+    // Add 6 candidate entries covering all 5 priorities:
+    // 1. Overdue bill
+    const overdueBill = (
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/entries',
+        headers: { cookie },
+        payload: { type: 'bill_due', title: 'Electricity Bill', amountMinor: 185000, dueDate: '2026-11-26' },
+      })
+    ).json().data;
+    // 2. Due today bill
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie },
+      payload: { type: 'bill_due', title: 'Water Bill', amountMinor: 40000, dueDate: '2026-11-29' },
+    });
+    // 3. Due tomorrow bill
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie },
+      payload: { type: 'bill_due', title: 'Internet Bill', amountMinor: 79900, dueDate: '2026-11-30' },
+    });
+    // 4. Gas booked 22 days ago
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie },
+      payload: { type: 'gas_booked', title: 'Gas booked', eventDate: '2026-11-07' },
+    });
+    // 5. Three pending loans >= 7 days -> only top 2 largest fit, and capped at 5 total items
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie },
+      payload: { type: 'money_lent', title: 'Small loan', contactName: 'Mohan', amountMinor: 20000, eventDate: '2026-11-15' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie },
+      payload: { type: 'money_lent', title: 'Big loan', contactName: 'Suresh', amountMinor: 150000, eventDate: '2026-11-15' },
+    });
+
+    const b1 = await app.inject({
+      method: 'GET',
+      url: '/api/v1/briefings/today',
+      headers: { cookie },
+    });
+    expect(b1.statusCode).toBe(200);
+    const data1 = b1.json().data;
+    expect(data1.items).toHaveLength(5);
+    expect(data1.items[0].kind).toBe('overdue_bill');
+    expect(data1.items[4].kind).toBe('pending_money');
+    expect(data1.items[4].text).toContain('Suresh');
+    expect(data1.text.trim().split(/\s+/).length).toBeLessThanOrEqual(60);
+
+    // Second GET hits in-memory cache (same object / TTS id)
+    const b2 = await app.inject({
+      method: 'GET',
+      url: '/api/v1/briefings/today',
+      headers: { cookie },
+    });
+    expect(b2.json().data).toEqual(data1);
+
+    // Mutate overdue bill -> cache invalidated -> overdue bill disappears
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/entries/${overdueBill.id}`,
+      headers: { cookie },
+      payload: { status: 'paid' },
+    });
+
+    const b3 = await app.inject({
+      method: 'GET',
+      url: '/api/v1/briefings/today',
+      headers: { cookie },
+    });
+    expect(b3.json().data.items.some((i: { kind: string }) => i.kind === 'overdue_bill')).toBe(false);
+
+    // Explicit POST /briefings/today/generate returns fresh 200 BriefingDTO
+    const genRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/briefings/today/generate',
+      headers: { cookie },
+    });
+    expect(genRes.statusCode).toBe(200);
+    expect(genRes.json().data.briefingDate).toBe('2026-11-29');
+
+    await app.close();
+  });
+});
