@@ -162,6 +162,29 @@ export function selectBriefingContent(params: {
   }
 
   if (selected.length === 0) {
+    const upcomingBills = openBills.length;
+    const totalReceivableMinor = params.entries
+      .filter((e) => e.type === 'money_lent' && (e.status === 'pending' || e.status === 'partial'))
+      .reduce((sum, e) => sum + (e.outstandingMinor ?? e.amountMinor ?? 0), 0);
+
+    if (upcomingBills > 0 || totalReceivableMinor > 0) {
+      const parts: string[] = [];
+      if (upcomingBills > 0) {
+        parts.push(`${upcomingBills} upcoming ${upcomingBills === 1 ? 'bill' : 'bills'}`);
+      }
+      if (totalReceivableMinor > 0) {
+        parts.push(`${formatPlainRupees(totalReceivableMinor)} rupees pending to receive`);
+      }
+      return {
+        briefingDate: todayIso,
+        items: [],
+        text: capWords(
+          `Good morning! Nothing urgent today; you have ${parts.join(' and ')}.`,
+          MAX_BRIEFING_WORDS,
+        ),
+      };
+    }
+
     return {
       briefingDate: todayIso,
       items: [],
