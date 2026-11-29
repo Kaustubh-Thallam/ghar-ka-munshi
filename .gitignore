@@ -1,0 +1,25 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.turbo/
+.vite/
+
+# Environment secrets (keep .env.example committed)
+.env
+.env.*
+!.env.example
+
+# Local reference specs & archives (never commit)
+01-project-context.md
+02-frontend-build-plan.md
+03-backend-build-plan.md
+*.zip
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
