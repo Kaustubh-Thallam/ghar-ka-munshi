@@ -321,7 +321,7 @@ export function createGroqLlmProvider(env: Env): LlmProvider {
         'You answer a family member question strictly using the provided household database records.',
         `Respond concisely (max 2 sentences, <= 400 chars) in BCP-47 language ${input.language}.`,
         'Write all numbers and rupee amounts in ASCII digits matching the provided records exactly.',
-        'Cite ONLY entry IDs from the provided records in citedEntryIds.',
+        'Cite matching entry IDs ONLY from the provided records in citedEntryIds (always include at least one cited ID when records answer the question).',
         'If no provided record answers the question, say no matching records were found and set citedEntryIds to [].',
       ].join(' ');
 

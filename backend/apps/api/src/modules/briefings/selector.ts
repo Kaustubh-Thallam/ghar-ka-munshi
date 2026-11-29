@@ -43,7 +43,11 @@ function formatBillBrief(entry: BriefingCandidateEntry, label: string): string {
     typeof entry.amountMinor === 'number' && entry.amountMinor > 0
       ? ` ${formatPlainRupees(entry.amountMinor)} rupees`
       : '';
-  return `${entry.title}${amt} ${label}`;
+  const cleanTitle =
+    !amt && label.toLowerCase().startsWith('due ')
+      ? entry.title.replace(/\s+due$/i, '').trim() || entry.title
+      : entry.title;
+  return `${cleanTitle}${amt} ${label}`;
 }
 
 export function selectBriefingContent(params: {
