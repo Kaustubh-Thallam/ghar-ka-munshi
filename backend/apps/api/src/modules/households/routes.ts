@@ -40,7 +40,7 @@ export const householdRoutes: FastifyPluginAsync<AppDeps> = async (fastify, deps
       fastify.auth.setSessionCookie(reply, token);
 
       return reply.code(201).send({
-        data: session,
+        data: { ...session, token },
         meta: { requestId: request.id },
       });
     },
@@ -81,7 +81,7 @@ export const householdRoutes: FastifyPluginAsync<AppDeps> = async (fastify, deps
       fastify.auth.setSessionCookie(reply, token);
 
       return reply.code(200).send({
-        data: session,
+        data: { ...session, token },
         meta: { requestId: request.id },
       });
     },

@@ -77,7 +77,7 @@ export const authRoutes: FastifyPluginAsync<AppDeps> = async (fastify, deps) => 
       fastify.auth.setSessionCookie(reply, token);
 
       return reply.code(200).send({
-        data: session,
+        data: { ...session, token },
         meta: { requestId: request.id },
       });
     },

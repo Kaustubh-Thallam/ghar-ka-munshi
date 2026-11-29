@@ -34,6 +34,7 @@ export interface AuthHelpers {
 export interface AuthPluginOptions {
   jwtSecret: string;
   isProduction: boolean;
+  crossSiteCookies?: boolean;
   verifyActiveMember?: ActiveMemberVerifier;
 }
 
@@ -94,25 +95,27 @@ export function setSessionCookie(
   reply: FastifyReply,
   token: string,
   isProduction: boolean,
+  crossSiteCookies = false,
 ): void {
   reply.setCookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: crossSiteCookies ? 'none' : 'lax',
     path: SESSION_COOKIE_PATH,
     maxAge: SESSION_MAX_AGE_SECONDS,
-    secure: isProduction,
+    secure: isProduction || crossSiteCookies,
   });
 }
 
 export function clearSessionCookie(
   reply: FastifyReply,
   isProduction: boolean,
+  crossSiteCookies = false,
 ): void {
   reply.clearCookie(SESSION_COOKIE_NAME, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: crossSiteCookies ? 'none' : 'lax',
     path: SESSION_COOKIE_PATH,
-    secure: isProduction,
+    secure: isProduction || crossSiteCookies,
   });
 }
 
@@ -206,14 +209,16 @@ export const authPlugin: FastifyPluginAsync<AuthPluginOptions> = async (
   const verifyActiveMember: ActiveMemberVerifier =
     opts.verifyActiveMember ?? (async () => null);
 
+  const crossSiteCookies = Boolean(opts.crossSiteCookies);
+
   fastify.decorateRequest('ctx', null);
   fastify.decorate('auth', {
     signToken: (ctx: AuthContext) => signSessionToken(opts.jwtSecret, ctx),
     verifyToken: (token: string) => verifySessionToken(opts.jwtSecret, token),
     setSessionCookie: (reply: FastifyReply, token: string) =>
-      setSessionCookie(reply, token, opts.isProduction),
+      setSessionCookie(reply, token, opts.isProduction, crossSiteCookies),
     clearSessionCookie: (reply: FastifyReply) =>
-      clearSessionCookie(reply, opts.isProduction),
+      clearSessionCookie(reply, opts.isProduction, crossSiteCookies),
     verifyActiveMember,
   });
 };

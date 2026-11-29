@@ -63,6 +63,9 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   const events = opts.events ?? createAppEventBus();
   const clock = opts.clock ?? systemClock;
   const isProduction = env.NODE_ENV === 'production';
+  const webOrigin = new URL(env.WEB_ORIGIN).origin;
+  const publicApiOrigin = new URL(env.PUBLIC_API_URL).origin;
+  const crossSiteCookies = isProduction && webOrigin !== publicApiOrigin;
 
   const defaultLogger: FastifyServerOptions['logger'] =
     env.NODE_ENV === 'test'
@@ -92,7 +95,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   });
 
   await app.register(fastifyCors, {
-    origin: env.WEB_ORIGIN,
+    origin: webOrigin,
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language', 'X-Client-Timezone'],
     exposedHeaders: ['Retry-After'],
@@ -135,6 +138,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   await app.register(authPlugin, {
     jwtSecret: env.JWT_SECRET,
     isProduction,
+    crossSiteCookies,
     ...(verifyActiveMember ? { verifyActiveMember } : {}),
   });
 

@@ -159,8 +159,8 @@ cd frontend && pnpm typecheck && pnpm build
 Use [`backend/render.yaml`](backend/render.yaml) or [`backend/apps/api/Dockerfile`](backend/apps/api/Dockerfile) (Docker context `.`, Dockerfile path `backend/apps/api/Dockerfile`). Fastify serves both `/api/v1/*` and `frontend/dist` from the same origin, with health checks at `/api/v1/healthz` and `/api/v1/readyz`.
 
 ### Option B: Frontend on Vercel + API on Render
-1. Deploy the backend on Render (`node backend/apps/api/dist/server.js`) with `PUBLIC_API_URL=https://<your-render-service>.onrender.com` and `WEB_ORIGIN=https://<your-vercel-app>.vercel.app`.
-2. Deploy `frontend/` on Vercel (Root Directory: `frontend`, Output Directory: `dist`) and add a `frontend/vercel.json` rewrite forwarding `/api/:path*` to `https://<your-render-service>.onrender.com/api/:path*` before `/(.*) -> /index.html` so `HttpOnly; SameSite=Lax` session cookies remain first-party.
+1. Deploy the backend on Render (`node backend/apps/api/dist/server.js`) with `PUBLIC_API_URL` set to your Render URL and `WEB_ORIGIN` set to your Vercel URL.
+2. Deploy `frontend/` on Vercel (Root Directory: `frontend`, Output Directory: `dist`) and set `VITE_API_BASE_URL` in Vercel Environment Variables to `https://<your-render-service>.onrender.com/api/v1` (editable anytime without code changes). [`frontend/vercel.json`](frontend/vercel.json) handles React Router SPA rewrites.
 
 ---
 

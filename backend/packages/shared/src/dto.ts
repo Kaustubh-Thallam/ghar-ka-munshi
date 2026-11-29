@@ -150,6 +150,7 @@ export type VoiceTurnResult = {
 export interface AuthSessionDTO {
   household: HouseholdDTO;
   member: MemberDTO;
+  token?: string;
 }
 
 export interface MeResponseDTO {
