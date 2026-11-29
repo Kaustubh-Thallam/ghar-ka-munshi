@@ -1,0 +1,22 @@
+{
+  "name": "Ghar Ka Munshi",
+  "short_name": "Munshi",
+  "description": "Voice-first family memory app for Indian households. Speak in any Indian language to record expenses, events, and memories.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#FF6B35",
+  "background_color": "#FFF8F0",
+  "categories": ["finance", "lifestyle", "productivity"],
+  "lang": "en-IN",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": []
+}

@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-saffron: #FF6B35;
+    --color-amber: #FFA62B;
+    --color-cream: #FFF8F0;
+    --color-deep-brown: #2D1810;
+    --color-forest-green: #1B4332;
+    --color-border-warm: #FFE4C9;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil',
+      'Noto Sans Telugu', 'Noto Sans Bengali', system-ui, sans-serif;
+    color: #2D1810;
+    background: linear-gradient(160deg, #FFFDF9 0%, #FFF8F0 45%, #FFEFE0 100%);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-heading {
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    letter-spacing: -0.015em;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #FFA62B;
+    outline-offset: 2px;
+  }
+}
+
+/* Classic Bahi-Khata ledger hairline & paper finish */
+.ledger-paper {
+  background: linear-gradient(180deg, #FFFDF9 0%, #FFF8F0 100%);
+  border: 1px solid rgba(205, 160, 136, 0.32);
+  box-shadow:
+    0 1px 2px rgba(45, 24, 16, 0.04),
+    0 8px 24px rgba(45, 24, 16, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.ledger-rule {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(205, 160, 136, 0.55) 20%,
+    rgba(255, 107, 53, 0.45) 50%,
+    rgba(205, 160, 136, 0.55) 80%,
+    transparent 100%
+  );
+}
+
+.glass {
+  background: linear-gradient(135deg, rgba(255, 253, 249, 0.88) 0%, rgba(255, 248, 240, 0.72) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 228, 201, 0.75);
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Font scale accessibility modes */
+.font-scale-100 {
+  font-size: 16px;
+}
+.font-scale-125 {
+  font-size: 18.5px;
+}
+.font-scale-150 {
+  font-size: 21px;
+}
+
+/* Voice waveform & recording animations */
+@keyframes wave-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-wave-1 { animation: wave-bar 0.9s ease-in-out infinite 0s; }
+.animate-wave-2 { animation: wave-bar 0.9s ease-in-out infinite 0.15s; }
+.animate-wave-3 { animation: wave-bar 0.9s ease-in-out infinite 0.3s; }
+.animate-wave-4 { animation: wave-bar 0.9s ease-in-out infinite 0.45s; }
+.animate-wave-5 { animation: wave-bar 0.9s ease-in-out infinite 0.6s; }
+
+@keyframes shimmer-sweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #F5EAE0 25%, #FFF8F0 50%, #F5EAE0 75%);
+  background-size: 200% 100%;
+  animation: shimmer-sweep 1.8s linear infinite;
+}
+
