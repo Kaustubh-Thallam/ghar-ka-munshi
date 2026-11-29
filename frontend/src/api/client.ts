@@ -1,6 +1,36 @@
 import type { ErrorCode } from "./errors";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api/v1";
+function normalizeApiBase(raw: string | undefined): string {
+  const trimmed = (raw || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "/api/v1";
+  return trimmed.endsWith("/api/v1") ? trimmed : `${trimmed}/api/v1`;
+}
+
+const API_BASE = normalizeApiBase(import.meta.env.VITE_API_BASE_URL);
+const IS_CROSS_ORIGIN_API = /^https?:\/\//i.test(API_BASE);
+const SESSION_TOKEN_KEY = "gkm-session-token";
+
+export function getAuthToken(): string | null {
+  if (!IS_CROSS_ORIGIN_API) return null;
+  try {
+    return localStorage.getItem(SESSION_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string | null): void {
+  if (!IS_CROSS_ORIGIN_API) return;
+  try {
+    if (token) {
+      localStorage.setItem(SESSION_TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(SESSION_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export interface ApiSuccess<T> {
   data: T;
@@ -53,10 +83,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
+  const token = getAuthToken();
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const finalHeaders: Record<string, string> = {
     "Accept-Language": "en",
     "X-Client-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(isFormData || body === undefined ? {} : { "Content-Type": "application/json" }),
     ...(headers as Record<string, string> | undefined),
   };
@@ -78,6 +110,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
     if (response.status === 401) {
       if (!skipUnauthorizedHandler) {
+        setAuthToken(null);
         (onUnauthorized ?? unauthorizedHandler)?.();
       }
       const errBody = json as ApiErrorBody | null;

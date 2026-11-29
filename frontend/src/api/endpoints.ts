@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { apiClient } from "./client";
+import { apiClient, setAuthToken } from "./client";
 import type {
   BriefingSummary,
   DraftItem,
@@ -324,7 +324,11 @@ export const endpoints = {
     replyLanguage: string;
     pin: string;
   }): Promise<MeResponse> => {
-    const res = await apiClient.post<{ household: BackendHouseholdDTO; member: BackendMemberDTO }>(
+    const res = await apiClient.post<{
+      household: BackendHouseholdDTO;
+      member: BackendMemberDTO;
+      token?: string;
+    }>(
       "/households",
       {
         householdName: payload.householdName,
@@ -334,6 +338,7 @@ export const endpoints = {
       },
       { skipUnauthorizedHandler: true },
     );
+    if (res.token) setAuthToken(res.token);
     const member = mapMember(res.member);
     return {
       household: mapHousehold(res.household),
@@ -357,7 +362,11 @@ export const endpoints = {
     pin?: string;
     replyLanguage?: string;
   }): Promise<MeResponse> => {
-    const res = await apiClient.post<{ household: BackendHouseholdDTO; member: BackendMemberDTO }>(
+    const res = await apiClient.post<{
+      household: BackendHouseholdDTO;
+      member: BackendMemberDTO;
+      token?: string;
+    }>(
       "/households/join",
       {
         code: payload.code,
@@ -368,6 +377,7 @@ export const endpoints = {
       },
       { skipUnauthorizedHandler: true },
     );
+    if (res.token) setAuthToken(res.token);
     return {
       household: mapHousehold(res.household),
       member: mapMember(res.member),
@@ -390,7 +400,11 @@ export const endpoints = {
     memberId: string;
     pin?: string;
   }): Promise<MeResponse> => {
-    const res = await apiClient.post<{ household: BackendHouseholdDTO; member: BackendMemberDTO }>(
+    const res = await apiClient.post<{
+      household: BackendHouseholdDTO;
+      member: BackendMemberDTO;
+      token?: string;
+    }>(
       "/auth/login",
       {
         householdId: payload.householdId,
@@ -399,13 +413,20 @@ export const endpoints = {
       },
       { skipUnauthorizedHandler: true },
     );
+    if (res.token) setAuthToken(res.token);
     return {
       household: mapHousehold(res.household),
       member: mapMember(res.member),
     };
   },
 
-  logout: () => apiClient.post<void>("/auth/logout", undefined, { skipUnauthorizedHandler: true }),
+  logout: async () => {
+    try {
+      await apiClient.post<void>("/auth/logout", undefined, { skipUnauthorizedHandler: true });
+    } finally {
+      setAuthToken(null);
+    }
+  },
 
   getMe: async (): Promise<MeResponse> => {
     const res = await apiClient.get<{
