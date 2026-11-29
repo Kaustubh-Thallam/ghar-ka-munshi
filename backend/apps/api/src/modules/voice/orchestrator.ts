@@ -165,9 +165,16 @@ export async function processVoiceTurn(
     }
   }
 
+  const extractLanguageHint =
+    memberReplyLanguage !== 'auto'
+      ? memberReplyLanguage
+      : input.sttLanguageCode && input.sttLanguageCode !== 'unknown'
+        ? input.sttLanguageCode
+        : input.context.languageHint;
+
   const llmTurn = await deps.llmProvider.extractTurn({
     text: transcript,
-    languageHint: input.context.languageHint,
+    languageHint: extractLanguageHint,
     todayIso,
     timeZone,
     mode: input.context.mode,

@@ -63,7 +63,7 @@ export async function seedDatabase(
         displayName: 'Amma',
         role: 'owner',
         pinHash: ammaPinHash,
-        replyLanguage: 'hi-IN',
+        replyLanguage: 'auto',
         fontScale: 125,
       },
       {

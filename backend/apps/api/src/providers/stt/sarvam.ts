@@ -1,4 +1,4 @@
-import { fromSarvamLangCode, toSarvamLangCode } from '@gkm/shared';
+import { fromSarvamLangCode } from '@gkm/shared';
 import type { Env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import type { SttProvider, SttTranscribeInput, SttTranscribeResult } from './index.js';
@@ -27,9 +27,9 @@ export function createSarvamSttProvider(env: Env): SttProvider {
       form.append('model', env.SARVAM_STT_MODEL);
       form.append('mode', env.SARVAM_STT_MODE);
 
-      const hint = input.languageHint?.trim();
-      const langCode = !hint || hint === 'auto' ? 'unknown' : toSarvamLangCode(hint);
-      form.append('language_code', langCode);
+      // Keep STT language auto-detected ('unknown') so saaras:v4 transcribes whatever Indian language
+      // is spoken rather than forcing a single script from reply-language settings.
+      form.append('language_code', 'unknown');
 
       const url = `${env.SARVAM_BASE_URL.replace(/\/+$/, '')}/speech-to-text`;
       let response: Response;
