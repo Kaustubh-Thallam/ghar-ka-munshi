@@ -1,0 +1,348 @@
+import {
+  AskComposerOutputSchema,
+  ENTRY_CATEGORIES,
+  ENTRY_STATUSES,
+  ENTRY_TYPES,
+  LlmTurnOutputSchema,
+  QueryPlanSchema,
+  type AskComposerOutput,
+  type LlmTurnOutput,
+  type QueryPlan,
+} from '@gkm/shared';
+import OpenAI from 'openai';
+import type { z } from 'zod';
+import type { Env } from '../../config/env.js';
+import { AppError } from '../../lib/errors.js';
+import type {
+  ComposeAskInput,
+  ExtractTurnInput,
+  LlmProvider,
+  PlanAskInput,
+} from './index.js';
+
+const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
+const GROQ_FALLBACK_MODEL = 'llama-3.3-70b-versatile';
+const LLM_TIMEOUT_MS = 12_000;
+
+const ENTRY_TYPE_LIST = [...ENTRY_TYPES];
+const ENTRY_CATEGORY_LIST = [...ENTRY_CATEGORIES];
+const ENTRY_STATUS_LIST = [...ENTRY_STATUSES];
+
+// Strict Groq JSON Schemas:
+// - Every object has additionalProperties: false and ALL properties in required.
+// - No maxLength, maxItems, minimum, or maximum keywords (validated post-parse via Zod).
+const LLM_TURN_OUTPUT_JSON_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'intent',
+    'detectedLanguage',
+    'items',
+    'readBackInUserLanguage',
+    'targetPositions',
+    'patchAmountRupees',
+    'patchContactName',
+    'removePositions',
+    'question',
+  ],
+  properties: {
+    intent: {
+      type: 'string',
+      enum: [
+        'capture',
+        'ask',
+        'confirm',
+        'reject',
+        'correct',
+        'undo_last',
+        'briefing',
+        'unknown',
+      ],
+    },
+    detectedLanguage: { type: 'string' },
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'type',
+          'title',
+          'contactName',
+          'amountRupees',
+          'direction',
+          'dateExpression',
+          'resolvedDate',
+          'dateRole',
+          'billName',
+          'provider',
+          'doctorName',
+          'instruction',
+          'documentName',
+          'location',
+          'serviceName',
+          'notes',
+          'canonicalEnglish',
+          'keywords',
+        ],
+        properties: {
+          type: { type: 'string', enum: ENTRY_TYPE_LIST },
+          title: { type: 'string' },
+          contactName: { type: ['string', 'null'] },
+          amountRupees: { type: ['number', 'null'] },
+          direction: { type: ['string', 'null'], enum: ['we_gave', 'we_received', null] },
+          dateExpression: { type: ['string', 'null'] },
+          resolvedDate: { type: ['string', 'null'] },
+          dateRole: { type: ['string', 'null'], enum: ['event', 'due', null] },
+          billName: { type: ['string', 'null'] },
+          provider: { type: ['string', 'null'] },
+          doctorName: { type: ['string', 'null'] },
+          instruction: { type: ['string', 'null'] },
+          documentName: { type: ['string', 'null'] },
+          location: { type: ['string', 'null'] },
+          serviceName: { type: ['string', 'null'] },
+          notes: { type: ['string', 'null'] },
+          canonicalEnglish: { type: 'string' },
+          keywords: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    },
+    readBackInUserLanguage: { type: ['string', 'null'] },
+    targetPositions: { type: ['array', 'null'], items: { type: 'integer' } },
+    patchAmountRupees: { type: ['number', 'null'] },
+    patchContactName: { type: ['string', 'null'] },
+    removePositions: { type: ['array', 'null'], items: { type: 'integer' } },
+    question: { type: ['string', 'null'] },
+  },
+};
+
+const QUERY_PLAN_JSON_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'queryKind',
+    'types',
+    'categories',
+    'statuses',
+    'contactName',
+    'searchTerms',
+    'dateFrom',
+    'dateTo',
+    'includeDeleted',
+    'limit',
+  ],
+  properties: {
+    queryKind: {
+      type: 'string',
+      enum: [
+        'money_owed_to_us',
+        'money_we_owe',
+        'money_by_contact',
+        'bills_due',
+        'gas_status',
+        'health_lookup',
+        'document_lookup',
+        'service_lookup',
+        'general_search',
+        'summary',
+      ],
+    },
+    types: { type: ['array', 'null'], items: { type: 'string', enum: ENTRY_TYPE_LIST } },
+    categories: {
+      type: ['array', 'null'],
+      items: { type: 'string', enum: ENTRY_CATEGORY_LIST },
+    },
+    statuses: {
+      type: ['array', 'null'],
+      items: { type: 'string', enum: ENTRY_STATUS_LIST },
+    },
+    contactName: { type: ['string', 'null'] },
+    searchTerms: { type: ['array', 'null'], items: { type: 'string' } },
+    dateFrom: { type: ['string', 'null'] },
+    dateTo: { type: ['string', 'null'] },
+    includeDeleted: { type: 'boolean' },
+    limit: { type: 'integer' },
+  },
+};
+
+const ASK_COMPOSER_JSON_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['answerText', 'citedEntryIds'],
+  properties: {
+    answerText: { type: 'string' },
+    citedEntryIds: { type: 'array', items: { type: 'string' } },
+  },
+};
+
+export function createGroqLlmProvider(env: Env): LlmProvider {
+  const apiKey = env.GROQ_API_KEY;
+  if (!apiKey) {
+    throw new AppError('LLM_UNAVAILABLE', 'Groq API key is not configured');
+  }
+
+  const client = new OpenAI({
+    apiKey,
+    baseURL: GROQ_BASE_URL,
+    timeout: LLM_TIMEOUT_MS,
+  });
+
+  async function runStructured<T>(params: {
+    schemaName: string;
+    jsonSchema: Record<string, unknown>;
+    zodSchema: z.ZodType<T>;
+    systemPrompt: string;
+    userPrompt: string;
+  }): Promise<T> {
+    const primaryModel = env.GROQ_LLM_MODEL;
+
+    try {
+      const primaryPayload: Record<string, unknown> = {
+        model: primaryModel,
+        temperature: 0.1,
+        messages: [
+          { role: 'system', content: params.systemPrompt },
+          { role: 'user', content: params.userPrompt },
+        ],
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: params.schemaName,
+            strict: true,
+            schema: params.jsonSchema,
+          },
+        },
+      };
+      if (primaryModel.includes('gpt-oss')) {
+        primaryPayload.reasoning_effort = 'low';
+      }
+
+      const completion = await client.chat.completions.create(
+        primaryPayload as unknown as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming,
+      );
+      const raw = completion.choices[0]?.message?.content ?? '';
+      return params.zodSchema.parse(JSON.parse(raw));
+    } catch (primaryErr) {
+      // 1-var fallback: llama-3.3-70b-versatile with json_object + up to 1 Zod repair retry
+      let lastFallbackErr: unknown = primaryErr;
+      let retryHint = '';
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const fallbackSystem = `${params.systemPrompt}\n\nRespond ONLY with a valid JSON object matching this exact JSON Schema:\n${JSON.stringify(params.jsonSchema)}${retryHint}`;
+          const completion = await client.chat.completions.create({
+            model: GROQ_FALLBACK_MODEL,
+            temperature: 0.1,
+            messages: [
+              { role: 'system', content: fallbackSystem },
+              { role: 'user', content: params.userPrompt },
+            ],
+            response_format: { type: 'json_object' },
+          });
+          const raw = completion.choices[0]?.message?.content ?? '';
+          return params.zodSchema.parse(JSON.parse(raw));
+        } catch (err) {
+          lastFallbackErr = err;
+          retryHint = `\nPrevious attempt failed validation: ${err instanceof Error ? err.message.slice(0, 300) : 'invalid JSON'}. Fix all fields and return valid JSON.`;
+        }
+      }
+
+      throw new AppError('LLM_UNAVAILABLE', 'Language understanding service unavailable', {
+        cause: lastFallbackErr,
+      });
+    }
+  }
+
+  return {
+    extractTurn(input: ExtractTurnInput): Promise<LlmTurnOutput> {
+      const systemPrompt = [
+        'You are Ghar Ka Munshi, an Indian household voice ledger assistant.',
+        `Today's local date is ${input.todayIso} in timezone ${input.timeZone}.`,
+        'Detect the user intent: capture, ask, confirm, reject, correct, undo_last, briefing, or unknown.',
+        'Return detectedLanguage as a BCP-47 tag (e.g. hi-IN, ta-IN, te-IN, kn-IN, ml-IN, bn-IN, mr-IN, gu-IN, pa-IN, or-IN, en-IN).',
+        'For capture: extract 1-10 household items (gas_booked, gas_delivered, money_lent, money_borrowed, money_repayment, bill_due, bill_paid, health_note, document_location, service_visit, general_note).',
+        'Always write rupee amounts as plain ASCII digits (e.g. 500, 1850) in readBackInUserLanguage so amounts can be verified.',
+        'Never invent amounts or facts not stated by the user. Preserve health instructions verbatim without medical advice.',
+        'Include every required field in JSON, using null when a nullable field does not apply.',
+      ].join(' ');
+
+      const userPrompt = JSON.stringify({
+        text: input.text,
+        mode: input.mode,
+        languageHint: input.languageHint,
+        activeCapture: input.activeCapture
+          ? {
+              id: input.activeCapture.id,
+              items: input.activeCapture.items.map((item) => ({
+                position: item.position,
+                included: item.included,
+                type: item.type,
+                title: item.title,
+                contactName: item.contactName,
+                amountRupees: item.amountMinor ? item.amountMinor / 100 : null,
+              })),
+            }
+          : null,
+      });
+
+      return runStructured({
+        schemaName: 'turn_output',
+        jsonSchema: LLM_TURN_OUTPUT_JSON_SCHEMA,
+        zodSchema: LlmTurnOutputSchema,
+        systemPrompt,
+        userPrompt,
+      });
+    },
+
+    planAskQuery(input: PlanAskInput): Promise<QueryPlan> {
+      const systemPrompt = [
+        'You plan a structured household ledger lookup for Ghar Ka Munshi.',
+        `Today's local date is ${input.todayIso} in timezone ${input.timeZone}.`,
+        'Choose queryKind and optional filters (types, categories, statuses, contactName, searchTerms, dateFrom, dateTo).',
+        'Set includeDeleted to false and limit between 1 and 25.',
+      ].join(' ');
+
+      return runStructured({
+        schemaName: 'ask_query_plan',
+        jsonSchema: QUERY_PLAN_JSON_SCHEMA,
+        zodSchema: QueryPlanSchema,
+        systemPrompt,
+        userPrompt: JSON.stringify({
+          question: input.question,
+          languageHint: input.languageHint,
+        }),
+      });
+    },
+
+    composeAskAnswer(input: ComposeAskInput): Promise<AskComposerOutput> {
+      const systemPrompt = [
+        'You answer a family member question strictly using the provided household database records.',
+        `Respond concisely (max 2 sentences, <= 400 chars) in BCP-47 language ${input.language}.`,
+        'Write all numbers and rupee amounts in ASCII digits matching the provided records exactly.',
+        'Cite ONLY entry IDs from the provided records in citedEntryIds.',
+        'If no provided record answers the question, say no matching records were found and set citedEntryIds to [].',
+      ].join(' ');
+
+      return runStructured({
+        schemaName: 'ask_composer_output',
+        jsonSchema: ASK_COMPOSER_JSON_SCHEMA,
+        zodSchema: AskComposerOutputSchema,
+        systemPrompt,
+        userPrompt: JSON.stringify({
+          todayIso: input.todayIso,
+          question: input.question,
+          records: input.entries.map((entry) => ({
+            id: entry.id,
+            title: entry.title,
+            contactName: entry.contactName,
+            amountRupees: entry.amountMinor ? entry.amountMinor / 100 : null,
+            outstandingRupees:
+              entry.outstandingMinor !== null ? entry.outstandingMinor / 100 : null,
+            eventDate: entry.eventDate,
+            dueDate: entry.dueDate,
+          })),
+        }),
+      });
+    },
+  };
+}

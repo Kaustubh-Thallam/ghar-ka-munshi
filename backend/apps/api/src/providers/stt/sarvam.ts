@@ -1,0 +1,84 @@
+import { fromSarvamLangCode, toSarvamLangCode } from '@gkm/shared';
+import type { Env } from '../../config/env.js';
+import { AppError } from '../../lib/errors.js';
+import type { SttProvider, SttTranscribeInput, SttTranscribeResult } from './index.js';
+
+const STT_TIMEOUT_MS = 12_000;
+
+interface SarvamSttResponse {
+  transcript?: unknown;
+  language_code?: unknown;
+}
+
+export function createSarvamSttProvider(env: Env): SttProvider {
+  const apiKey = env.SARVAM_API_KEY;
+  if (!apiKey) {
+    throw new AppError('STT_UNAVAILABLE', 'Sarvam API key is not configured');
+  }
+
+  return {
+    async transcribe(input: SttTranscribeInput): Promise<SttTranscribeResult> {
+      const form = new FormData();
+      const blob = new Blob([new Uint8Array(input.buffer)], {
+        type: input.mimeType || 'audio/webm',
+      });
+      form.append('file', blob, input.filename || 'voice.webm');
+      form.append('model', env.SARVAM_STT_MODEL);
+      form.append('mode', env.SARVAM_STT_MODE);
+
+      const hint = input.languageHint?.trim();
+      const langCode = !hint || hint === 'auto' ? 'unknown' : toSarvamLangCode(hint);
+      form.append('language_code', langCode);
+
+      const url = `${env.SARVAM_BASE_URL.replace(/\/+$/, '')}/speech-to-text`;
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'api-subscription-key': apiKey,
+          },
+          body: form,
+          signal: AbortSignal.timeout(STT_TIMEOUT_MS),
+        });
+      } catch (err) {
+        throw new AppError('STT_UNAVAILABLE', 'Speech recognition service unavailable', {
+          cause: err,
+        });
+      }
+
+      if (!response.ok) {
+        const bodyText = await response.text().catch(() => '');
+        throw new AppError(
+          'STT_UNAVAILABLE',
+          `Speech recognition failed with status ${response.status}`,
+          { details: { status: response.status, body: bodyText.slice(0, 300) } },
+        );
+      }
+
+      let data: SarvamSttResponse;
+      try {
+        data = (await response.json()) as SarvamSttResponse;
+      } catch (err) {
+        throw new AppError('STT_UNAVAILABLE', 'Invalid response from speech recognition service', {
+          cause: err,
+        });
+      }
+
+      const transcript = typeof data.transcript === 'string' ? data.transcript.trim() : '';
+      if (transcript.length < 2) {
+        throw new AppError('EMPTY_TRANSCRIPT', 'Could not detect clear speech in audio');
+      }
+
+      const rawLang =
+        typeof data.language_code === 'string' && data.language_code.trim().length > 0
+          ? data.language_code.trim()
+          : 'unknown';
+
+      return {
+        transcript,
+        languageCode: rawLang === 'unknown' ? 'unknown' : fromSarvamLangCode(rawLang),
+      };
+    },
+  };
+}
