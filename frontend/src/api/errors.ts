@@ -26,7 +26,7 @@ export function getErrorMessage(code: ErrorCode, fallback?: string): FriendlyErr
     case "EMPTY_TRANSCRIPT":
       return {
         title: "Couldn't catch that clearly",
-        message: "Couldn't catch that. Try again or type it instead.",
+        message: fallback || "Couldn't catch that. Try again or type it instead.",
         retryable: true,
         suggestTypeInstead: true,
       };

@@ -412,7 +412,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                 </h3>
                 <p className="text-sm text-deep-brown-600 max-w-xs mx-auto">{friendlyErr.message}</p>
                 <div className="flex items-center justify-center gap-2.5 pt-2">
-                  {pendingAudioBlob ? (
+                  {pendingAudioBlob && errorCode !== "EMPTY_TRANSCRIPT" ? (
                     <Button
                       variant="primary"
                       icon={<RotateCcw className="w-4 h-4" />}
@@ -424,7 +424,10 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                     <Button
                       variant="primary"
                       icon={<RotateCcw className="w-4 h-4" />}
-                      onClick={() => setPhase("recording")}
+                      onClick={() => {
+                        useVoiceStore.getState().setPendingAudioBlob(null);
+                        setPhase("recording");
+                      }}
                     >
                       Try Again
                     </Button>

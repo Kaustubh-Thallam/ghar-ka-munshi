@@ -1,6 +1,8 @@
 const MIME_CANDIDATES = [
   "audio/webm;codecs=opus",
+  "audio/webm",
   "audio/ogg;codecs=opus",
+  "audio/ogg",
   "audio/mp4",
   "audio/aac",
 ] as const;

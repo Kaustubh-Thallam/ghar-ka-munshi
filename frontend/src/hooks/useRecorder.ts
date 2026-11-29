@@ -4,6 +4,8 @@ import { getSupportedMimeType } from "@/lib/mime";
 const MAX_DURATION_SEC = 30;
 const MIN_DURATION_MS = 600;
 const SILENCE_RMS_THRESHOLD = 0.02;
+const SPEECH_CONFIRM_MS = 180;
+const MIN_ELAPSED_BEFORE_AUTO_STOP_MS = 3500;
 const SILENCE_AUTO_STOP_MS = 2500;
 
 interface UseRecorderOptions {
@@ -21,6 +23,13 @@ export function useRecorder(options: UseRecorderOptions = {}) {
   const [micSupported, setMicSupported] = useState(true);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
+  const onCompleteRef = useRef(onRecordingComplete);
+  const onTooShortRef = useRef(onTooShort);
+  useEffect(() => {
+    onCompleteRef.current = onRecordingComplete;
+    onTooShortRef.current = onTooShort;
+  }, [onRecordingComplete, onTooShort]);
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -28,7 +37,10 @@ export function useRecorder(options: UseRecorderOptions = {}) {
   const timerRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const startedAtRef = useRef<number>(0);
-  const speechDetectedRef = useRef<boolean>(false);
+  const isRecordingRef = useRef<boolean>(false);
+  const startingRef = useRef<boolean>(false);
+  const speechStartedAtRef = useRef<number | null>(null);
+  const speechConfirmedRef = useRef<boolean>(false);
   const silenceStartedAtRef = useRef<number | null>(null);
   const cancelledRef = useRef<boolean>(false);
 
@@ -49,6 +61,9 @@ export function useRecorder(options: UseRecorderOptions = {}) {
       void audioCtxRef.current.close().catch(() => {});
       audioCtxRef.current = null;
     }
+    mediaRecorderRef.current = null;
+    isRecordingRef.current = false;
+    startingRef.current = false;
     setIsRecording(false);
     setRmsLevel(0);
   }, []);
@@ -64,6 +79,7 @@ export function useRecorder(options: UseRecorderOptions = {}) {
 
   const cancelRecording = useCallback(() => {
     cancelledRef.current = true;
+    startingRef.current = false;
     const rec = mediaRecorderRef.current;
     if (rec && rec.state !== "inactive") {
       rec.stop();
@@ -74,7 +90,7 @@ export function useRecorder(options: UseRecorderOptions = {}) {
 
   useEffect(() => {
     const onVisibilityChange = () => {
-      if (document.hidden && isRecording) {
+      if (document.hidden && isRecordingRef.current) {
         cancelRecording();
       }
     };
@@ -83,18 +99,24 @@ export function useRecorder(options: UseRecorderOptions = {}) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       cleanupMedia();
     };
-  }, [cancelRecording, cleanupMedia, isRecording]);
+  }, [cancelRecording, cleanupMedia]);
 
   const startRecording = useCallback(async () => {
+    if (startingRef.current || isRecordingRef.current) {
+      return false;
+    }
+
     const mimeType = getSupportedMimeType();
     if (!navigator.mediaDevices?.getUserMedia || !mimeType) {
       setMicSupported(false);
       return false;
     }
 
+    startingRef.current = true;
     cancelledRef.current = false;
     chunksRef.current = [];
-    speechDetectedRef.current = false;
+    speechStartedAtRef.current = null;
+    speechConfirmedRef.current = false;
     silenceStartedAtRef.current = null;
     setPermissionDenied(false);
     setElapsedSec(0);
@@ -108,11 +130,15 @@ export function useRecorder(options: UseRecorderOptions = {}) {
           autoGainControl: true,
         },
       });
+      if (cancelledRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
       streamRef.current = stream;
 
       const recorder = new MediaRecorder(stream, {
         mimeType,
-        audioBitsPerSecond: 32000,
+        audioBitsPerSecond: 48000,
       });
       mediaRecorderRef.current = recorder;
 
@@ -129,18 +155,23 @@ export function useRecorder(options: UseRecorderOptions = {}) {
         cleanupMedia();
 
         if (wasCancelled) return;
-        if (durationMs < MIN_DURATION_MS) {
-          onTooShort?.();
+        if (durationMs < MIN_DURATION_MS || blob.size === 0) {
+          onTooShortRef.current?.();
           return;
         }
-        onRecordingComplete?.(blob, durationMs);
+        onCompleteRef.current?.(blob, durationMs);
       };
 
-      // Setup RMS metering for waveform & silence auto-stop
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      // Setup RMS metering for waveform & trailing-silence auto-stop
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         const ctx = new AudioCtx();
         audioCtxRef.current = ctx;
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => {});
+        }
         const source = ctx.createMediaStreamSource(stream);
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 256;
@@ -157,15 +188,28 @@ export function useRecorder(options: UseRecorderOptions = {}) {
           const rms = Math.sqrt(sumSq / buffer.length);
           setRmsLevel(Math.min(1, rms * 4));
 
+          const now = Date.now();
+          const elapsedMs = now - startedAtRef.current;
           if (rms >= SILENCE_RMS_THRESHOLD) {
-            speechDetectedRef.current = true;
+            if (!speechStartedAtRef.current) {
+              speechStartedAtRef.current = now;
+            } else if (now - speechStartedAtRef.current >= SPEECH_CONFIRM_MS) {
+              speechConfirmedRef.current = true;
+            }
             silenceStartedAtRef.current = null;
-          } else if (autoStopOnSilence && speechDetectedRef.current) {
-            if (!silenceStartedAtRef.current) {
-              silenceStartedAtRef.current = Date.now();
-            } else if (Date.now() - silenceStartedAtRef.current >= SILENCE_AUTO_STOP_MS) {
-              stopRecording();
-              return;
+          } else {
+            speechStartedAtRef.current = null;
+            if (
+              autoStopOnSilence &&
+              speechConfirmedRef.current &&
+              elapsedMs >= MIN_ELAPSED_BEFORE_AUTO_STOP_MS
+            ) {
+              if (!silenceStartedAtRef.current) {
+                silenceStartedAtRef.current = now;
+              } else if (now - silenceStartedAtRef.current >= SILENCE_AUTO_STOP_MS) {
+                stopRecording();
+                return;
+              }
             }
           }
 
@@ -177,6 +221,7 @@ export function useRecorder(options: UseRecorderOptions = {}) {
       }
 
       startedAtRef.current = Date.now();
+      isRecordingRef.current = true;
       recorder.start(250);
       setIsRecording(true);
       navigator.vibrate?.(30);
@@ -191,11 +236,15 @@ export function useRecorder(options: UseRecorderOptions = {}) {
 
       return true;
     } catch {
-      setPermissionDenied(true);
+      if (!cancelledRef.current) {
+        setPermissionDenied(true);
+      }
       cleanupMedia();
       return false;
+    } finally {
+      startingRef.current = false;
     }
-  }, [autoStopOnSilence, cleanupMedia, onRecordingComplete, onTooShort, stopRecording]);
+  }, [autoStopOnSilence, cleanupMedia, stopRecording]);
 
   return {
     isRecording,
@@ -209,4 +258,3 @@ export function useRecorder(options: UseRecorderOptions = {}) {
     cancelRecording,
   };
 }
-
