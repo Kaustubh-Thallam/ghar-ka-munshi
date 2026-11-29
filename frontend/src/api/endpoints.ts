@@ -488,7 +488,7 @@ export const endpoints = {
         contactName: item.counterparty ?? null,
         amountMinor: item.amountMinor ?? null,
         eventDate: item.type === "bill_due" ? null : item.entryDate || null,
-        dueDate: item.dueDate ?? (item.type === "bill_due" ? item.entryDate : null),
+        dueDate: item.type === "bill_due" ? item.dueDate || item.entryDate || null : null,
         notes: item.description ?? null,
       })),
     });
