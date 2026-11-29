@@ -81,7 +81,7 @@ export function HomePage() {
         onSelectFilter={(tab) => navigate(`/entries?tab=${tab}`)}
       />
 
-      <Card variant="ledger" className="py-7 px-5 text-center space-y-4">
+      <Card variant="ledger" className="py-5 px-5 text-center space-y-3">
         <div className="space-y-1">
           <p className="font-heading text-lg font-semibold text-deep-brown-900">
             Tell your Munshi what happened

@@ -47,6 +47,8 @@ function PinBoxes({
         {[0, 1, 2, 3].map((idx) => (
           <input
             key={idx}
+            id={`pin-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${idx}`}
+            name={`pin-${idx}`}
             ref={(el) => {
               refs.current[idx] = el;
             }}
