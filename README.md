@@ -1,64 +1,170 @@
 # Ghar Ka Munshi (घर का मुंशी)
 
-> Voice-first shared household ledger for Indian families: speak naturally in any Indian language, hear a warm human voice read-back, confirm with one word, and ask later with grounded database citations.
+> **Your family's voice-first household clerk — speak naturally in any Indian language, hear a warm confirmation read back, and ask questions grounded in your family's real records.**
+
+Indian households track dozens of everyday details in scattered chats, paper slips, and memory: *when the cooking gas was booked*, *how much was lent to a neighbor*, *when the electricity bill is due*, or *where important documents were kept*. **Ghar Ka Munshi** turns natural spoken notes into a shared, searchable household ledger across **22 scheduled Indian languages + Indian English**.
+
+---
+
+## Key Features
+
+- **Multilingual Voice Capture (`22+1` Languages)**
+  Speak naturally in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, and 12 additional scheduled Indian languages via Sarvam `saaras:v4` codemix speech-to-text.
+- **Spoken Confirmation Before Saving**
+  Every voice or typed note is extracted into structured entries (bills, loans/repayments, gas refills, health notes, document locations, service visits) — including multi-item sentences — and spoken back via Sarvam `bulbul:v3` TTS (11 Indian languages + `en-IN`) so any family member can confirm, edit, or cancel.
+- **Partial Repayment & Amount Guardrails**
+  Statements like *"Suresh returned 400"* automatically deduct from the open receivable balance, numeric checks catch mismatched amounts before saving, large transactions (> ₹50,000) prompt explicit confirmation, and accidental entries can be undone anytime.
+- **Grounded Family Q&A (`/ask`)**
+  Ask plain-language questions like *"Who owes us money?"* or *"When is the electricity bill due?"* and receive spoken + text answers cited directly from PostgreSQL ledger entries without hallucinated numbers.
+- **Morning Briefing**
+  One-tap prioritized summary (capped under 60 words) highlighting overdue bills, upcoming dues, open loans/receivables, and supply refills, cached in memory and invalidated automatically on every ledger update.
+- **Shared Household Access**
+  Families join with a 6-character invite code (`owner`, `admin`, `member`, `viewer` roles), with `scrypt`-hashed 4-digit PIN protection for household owners and admins.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Web["React 18 + Vite App (frontend)"] -->|"/api/v1 (HTTPS + HttpOnly JWT)"| API["Fastify 5 REST API (backend/apps/api)"]
+  API -->|"saaras:v4 STT & bulbul:v3 TTS"| Sarvam["Sarvam AI"]
+  API -->|"Strict JSON Extraction & Q&A"| Groq["Groq LLM (gpt-oss-120b)"]
+  API -->|"Drizzle ORM + tsvector / pg_trgm"| DB["Neon PostgreSQL 16"]
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 18, TypeScript, Vite 6, Tailwind CSS, Zustand, TanStack Query, React Router, Radix UI, Lucide |
+| **Backend** | Node.js 22 LTS (ESM), Fastify 5, Zod (`fastify-type-provider-zod`), JWT (`HttpOnly` session cookies), `scrypt` PIN auth, rate limiting |
+| **Database** | PostgreSQL 16 (Neon) with Drizzle ORM, `pg_trgm`, full-text `search_tsv` GIN indexes, Postgres `bytea` TTS audio cache |
+| **Speech & AI** | Sarvam AI (`saaras:v4` STT, `bulbul:v3` TTS with HMAC-signed streaming URLs), Groq (`openai/gpt-oss-120b` + `llama-3.3-70b-versatile` fallback) |
+| **Monorepo** | Separate `frontend/` (Vite app) and `backend/` (`pnpm` workspace: `@gkm/shared` + `@gkm/api`) |
+
+---
 
 ## Repository Structure
 
 ```text
 .
-├── .env              # Gitignored runtime secrets (NEVER commit)
-├── .env.example      # Committed environment template
-├── README.md
-├── frontend/         # React 18 + Vite 6 + Tailwind + Zustand/TanStack UI
-└── backend/          # pnpm workspace (@gkm/shared + @gkm/api, Drizzle, Neon PG16, Sarvam, Groq)
+├── frontend/               # React + Vite web application
+├── backend/                # Fastify API, Drizzle schema/migrations, shared contracts
+│   ├── apps/api/           # HTTP server, voice/ask/briefings/entries modules, tests, Dockerfile
+│   ├── packages/shared/    # Shared DTOs, Zod schemas, enums, 23-language metadata
+│   └── render.yaml         # Render web service blueprint
+├── .env.example            # Environment variable template
+└── README.md
 ```
 
-## Architecture & Stack (`[MVP — Nov 30]`)
+---
 
-- **Backend (`backend/apps/api`)**: Node.js 22 LTS (ESM), Fastify 5, `fastify-type-provider-zod`, `@fastify/cookie`, `@fastify/cors`, `@fastify/helmet`, `@fastify/multipart`, `@fastify/rate-limit` (`/auth/login`: 5/15m per `memberId`, 20/15m per IP), `@fastify/static` (serves `frontend/dist` on same origin).
-- **Database**: PostgreSQL 16 (Neon) with `pgcrypto`, `citext`, `pg_trgm`, Drizzle ORM (`postgres.js` `{ prepare: false }` for `-pooler`), 5 tables (`households`, `members`, `captures`, `entries`, `tts_assets`), generated `search_tsv` + GIN trigram indexes, partial unique index `members_hh_name_uq`.
-- **AI Providers**:
-  - **STT**: Sarvam `saaras:v4` (`codemix`, `language_code: 'unknown'` or hint) — 22 scheduled Indian languages + `en-IN`.
-  - **LLM**: Groq `openai/gpt-oss-120b` (`strict: true` JSON Schema, `llama-3.3-70b-versatile` fallback) with deterministic numeric/Indic/citation guardrails.
-  - **TTS**: Sarvam `bulbul:v3` across 11 Indian languages + `en-IN` (`tts: null` text-only for remaining 12 languages), cached as `bytea` WAV in `tts_assets` and streamed via HMAC-signed `/api/v1/tts/:ttsId/audio`.
-- **Auth**: 7-day HS256 JWT in `gkm_session` `HttpOnly; SameSite=Lax` cookie (+ `Bearer` fallback), `scrypt` 4-digit non-trivial PIN required for `owner`/`admin`.
+## Getting Started
 
-## Quick Start
+### Prerequisites
 
-1. Copy `.env.example` to `.env` at the repository root and populate `DATABASE_URL`, `JWT_SECRET` (64+ chars), `TTS_URL_SIGNING_SECRET` (32+ chars), `SARVAM_API_KEY`, and `GROQ_API_KEY`.
-2. Install & build **frontend**:
-   ```bash
-   cd frontend
-   pnpm install
-   pnpm build
-   ```
-3. Install, migrate, seed, & build **backend**:
-   ```bash
-   cd backend
-   pnpm install
-   pnpm build
-   pnpm db:migrate
-   pnpm db:seed
-   ```
-   Demo household seeded: invite code `GHAR26`, owner `Amma` (PIN `4829`).
-4. Run locally:
-   - Development: `cd backend && pnpm dev` (port `8080`) + `cd frontend && pnpm dev` (port `5173`, proxies `/api`)
-   - Production (single same-origin server serving API + `frontend/dist`):
-     ```bash
-     node backend/apps/api/dist/server.js
-     ```
+- **Node.js** `22.x` (`>=22.0.0 <25.0.0`)
+- **pnpm** `11.x` (`corepack enable`)
+- **PostgreSQL 16** database (e.g., [Neon](https://neon.tech))
+- API keys for [Sarvam AI](https://www.sarvam.ai/) and [Groq](https://groq.com/)
 
-## Verification
+### 1. Configure Environment
 
-- Backend unit & integration tests (`USE_FAKE_PROVIDERS=true`): `cd backend && pnpm test`
-- Backend typecheck: `cd backend && pnpm typecheck`
-- Frontend typecheck & build: `cd frontend && pnpm typecheck && pnpm build`
-- Live end-to-end smoke check (Neon + Sarvam + Groq): `cd backend && pnpm smoke:live`
+Copy `.env.example` to `.env` at the repository root and fill in your credentials:
 
-## Render Deployment
+```bash
+cp .env.example .env
+```
 
-Reference blueprint: `backend/render.yaml`
-- **Build command**: `corepack enable && cd frontend && pnpm install --frozen-lockfile && pnpm build && cd ../backend && pnpm install --frozen-lockfile && pnpm -r build`
-- **Start command**: `node backend/apps/api/dist/server.js`
-- **Health check path**: `/api/v1/healthz`
-- Set secrets in Render dashboard: `PUBLIC_API_URL`, `WEB_ORIGIN`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `TTS_URL_SIGNING_SECRET`, `SARVAM_API_KEY`, `GROQ_API_KEY`.
+Required variables (see [`.env.example`](.env.example)):
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL 16 connection string (Neon pooled `-pooler` URL recommended) |
+| `DIRECT_URL` | Optional unpooled PostgreSQL URL for `drizzle-kit` migrations |
+| `PUBLIC_API_URL` | Public URL of the API server (used for signed TTS audio links) |
+| `WEB_ORIGIN` | Allowed CORS frontend origin (e.g. `http://localhost:5173`) |
+| `JWT_SECRET` | Random secret (`>= 64` characters) for HS256 session tokens |
+| `TTS_URL_SIGNING_SECRET` | Random secret (`>= 32` characters) for HMAC-signed audio URLs |
+| `SARVAM_API_KEY` | Sarvam AI key (`saaras:v4` STT + `bulbul:v3` TTS) |
+| `GROQ_API_KEY` | Groq API key (`openai/gpt-oss-120b`) |
+
+> Set `USE_FAKE_PROVIDERS=true` in `.env` if you want to run or test offline without live Sarvam/Groq API keys.
+
+### 2. Install Dependencies, Migrate & Seed
+
+```bash
+# Frontend
+cd frontend
+pnpm install
+
+# Backend (from repository root)
+cd ../backend
+pnpm install
+pnpm build
+pnpm db:migrate
+pnpm db:seed
+```
+
+The seed script creates a sample household for quick exploration:
+- **Household**: `Sharma Family`
+- **Invite Code**: `GHAR26`
+- **Owner**: `Amma` (PIN: `4829`)
+
+### 3. Run Locally
+
+**Development (hot reload on both apps):**
+
+```bash
+# Terminal 1 — Backend API on http://localhost:8080
+cd backend && pnpm dev
+
+# Terminal 2 — Frontend on http://localhost:5173 (proxies /api -> :8080)
+cd frontend && pnpm dev
+```
+
+**Production preview (single server serving API + built static app):**
+
+```bash
+cd frontend && pnpm build
+cd ../backend && pnpm build
+cd .. && node --env-file=.env backend/apps/api/dist/server.js
+```
+
+Open `http://localhost:8080` in your browser.
+
+---
+
+## Testing & Quality Checks
+
+```bash
+# Backend unit & integration tests (Vitest)
+cd backend && pnpm test
+
+# Backend live end-to-end smoke test (requires real Neon, Sarvam & Groq keys in .env)
+cd backend && pnpm smoke:live
+
+# Frontend typecheck & production bundle check
+cd frontend && pnpm typecheck && pnpm build
+```
+
+---
+
+## Deployment
+
+### Option A: Single-Origin Full Stack on Render
+Use [`backend/render.yaml`](backend/render.yaml) or [`backend/apps/api/Dockerfile`](backend/apps/api/Dockerfile) (Docker context `.`, Dockerfile path `backend/apps/api/Dockerfile`). Fastify serves both `/api/v1/*` and `frontend/dist` from the same origin, with health checks at `/api/v1/healthz` and `/api/v1/readyz`.
+
+### Option B: Frontend on Vercel + API on Render
+1. Deploy the backend on Render (`node backend/apps/api/dist/server.js`) with `PUBLIC_API_URL=https://<your-render-service>.onrender.com` and `WEB_ORIGIN=https://<your-vercel-app>.vercel.app`.
+2. Deploy `frontend/` on Vercel (Root Directory: `frontend`, Output Directory: `dist`) and add a `frontend/vercel.json` rewrite forwarding `/api/:path*` to `https://<your-render-service>.onrender.com/api/:path*` before `/(.*) -> /index.html` so `HttpOnly; SameSite=Lax` session cookies remain first-party.
+
+---
+
+## Contributors
+
+- **Kaustubh Thallam** — Backend architecture, Neon PostgreSQL schema, Sarvam/Groq voice & Q&A pipelines, briefings, guardrails
+- **Deepthi** — React + Vite UI, voice capture overlay, ledger workflows, responsive design
