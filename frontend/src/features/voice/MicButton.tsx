@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { Mic, Square } from "lucide-react";
+import { usePrefsStore } from "@/hooks/stores/prefsStore";
 
 interface MicButtonProps {
   size?: "hero" | "nav" | "page";
@@ -13,6 +15,9 @@ export function MicButton({
   onClick,
   ariaLabel = "Speak to Ghar Ka Munshi",
 }: MicButtonProps) {
+  const holdToTalk = usePrefsStore((s) => s.holdToTalk);
+  const pointerTriggeredRef = useRef(false);
+
   const dimensions =
     size === "hero"
       ? "w-[124px] h-[124px]"
@@ -41,9 +46,23 @@ export function MicButton({
       )}
       <button
         type="button"
-        onClick={onClick}
+        onPointerDown={(e) => {
+          if (!holdToTalk || active) return;
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          pointerTriggeredRef.current = true;
+          onClick?.();
+        }}
+        onClick={() => {
+          if (pointerTriggeredRef.current) {
+            pointerTriggeredRef.current = false;
+            return;
+          }
+          onClick?.();
+        }}
         aria-label={ariaLabel}
         className={`relative z-10 ${dimensions} rounded-full flex items-center justify-center text-white transition-all duration-200 hover:scale-105 active:scale-95 ${
+          holdToTalk ? "touch-none select-none" : ""
+        } ${
           active
             ? "bg-gradient-to-br from-red-500 to-rose-600 shadow-mic-active"
             : "bg-gradient-saffron shadow-mic border-2 border-white/40"
@@ -58,4 +77,3 @@ export function MicButton({
     </div>
   );
 }
-

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { setUnauthorizedHandler } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import { usePrefsStore } from "./prefsStore";
+import { useVoiceStore } from "./voiceStore";
 import type { FamilyMember, Household } from "@/types/domain";
 
 const LAST_HOUSEHOLD_KEY = "gkm-last-household";
@@ -78,8 +79,17 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     setSession: (household, member, members) => {
       saveLastHouseholdPointer(household);
+      useVoiceStore.getState().reset();
+      const prefs = usePrefsStore.getState();
       if (member.replyLanguage) {
-        usePrefsStore.getState().setReplyLanguage(member.replyLanguage);
+        prefs.setReplyLanguage(member.replyLanguage);
+      }
+      if (
+        member.fontScale === 100 ||
+        member.fontScale === 125 ||
+        member.fontScale === 150
+      ) {
+        prefs.setFontScale(member.fontScale);
       }
       set((state) => ({
         status: "authenticated",
@@ -107,6 +117,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       } catch {
         // Always clear client session on sign out
       }
+      useVoiceStore.getState().reset();
       set({ status: "anonymous", member: null });
     },
   };

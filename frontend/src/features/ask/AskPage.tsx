@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUp, MessageCircle, Pause, Volume2 } from "lucide-react";
+import { ArrowUp, Loader2, MessageCircle, Pause, Volume2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AuthorChip } from "@/components/common/AuthorChip";
 import { CategoryIcon } from "@/components/common/CategoryIcon";
@@ -8,6 +8,7 @@ import { Money } from "@/components/common/Money";
 import { Card } from "@/components/ui/Card";
 import { toast } from "@/components/ui/Toast";
 import { MicButton } from "@/features/voice/MicButton";
+import { useAuthStore } from "@/hooks/stores/authStore";
 import { useLedgerStore } from "@/hooks/stores/ledgerStore";
 import { usePrefsStore } from "@/hooks/stores/prefsStore";
 import { useVoiceStore } from "@/hooks/stores/voiceStore";
@@ -21,6 +22,7 @@ const QUICK_CHIPS = [
 
 export function AskPage() {
   const navigate = useNavigate();
+  const { member } = useAuthStore();
   const { askHistory, askLedger } = useLedgerStore();
   const replyLanguage = usePrefsStore((s) => s.replyLanguage);
   const openOverlay = useVoiceStore((s) => s.openOverlay);
@@ -61,6 +63,10 @@ export function AskPage() {
   };
 
   const handleMicAsk = () => {
+    if (member?.role === "viewer") {
+      toast({ message: "Viewer accounts can type questions below", variant: "info" });
+      return;
+    }
     stop();
     unlockAudio();
     openOverlay("ask", "recording");
@@ -85,7 +91,10 @@ export function AskPage() {
 
         <form onSubmit={handleSubmit} className="flex items-center gap-2">
           <input
+            id="ask-question-input"
+            name="question"
             type="text"
+            aria-label="Ask a question about your family ledger"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask e.g. Who owes us money?"
@@ -116,7 +125,14 @@ export function AskPage() {
         </div>
       </Card>
 
-      {askHistory.length === 0 ? (
+      {asking && (
+        <Card variant="ledger" className="p-4 flex items-center gap-3 text-sm text-deep-brown-700">
+          <Loader2 className="w-4 h-4 animate-spin text-saffron-600 shrink-0" />
+          <span>Checking your household ledger...</span>
+        </Card>
+      )}
+
+      {askHistory.length === 0 && !asking ? (
         <EmptyState
           icon={MessageCircle}
           title="Ask anything about your home"

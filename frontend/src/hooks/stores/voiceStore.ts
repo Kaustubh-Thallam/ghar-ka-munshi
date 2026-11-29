@@ -74,6 +74,7 @@ export const useVoiceStore = create<VoiceState>((set) => ({
       isOpen: true,
       mode,
       phase: initialPhase,
+      activeCaptureId: null,
       pendingAudioBlob: null,
       errorCode: null,
       errorMessage: null,
@@ -83,6 +84,8 @@ export const useVoiceStore = create<VoiceState>((set) => ({
     set({
       isOpen: false,
       phase: "idle",
+      activeCaptureId: null,
+      pendingAudioBlob: null,
       errorCode: null,
       errorMessage: null,
     }),

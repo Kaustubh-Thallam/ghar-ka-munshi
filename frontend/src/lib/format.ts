@@ -43,7 +43,7 @@ export function formatRelativeTime(isoDateStr: string): string {
   }
 }
 
-export type DateGroupLabel = "Today" | "Yesterday" | "This Week" | "Earlier";
+export type DateGroupLabel = "Upcoming" | "Today" | "Yesterday" | "This Week" | "Earlier";
 
 export function formatDateGroup(dateStr: string): DateGroupLabel {
   try {
@@ -51,6 +51,7 @@ export function formatDateGroup(dateStr: string): DateGroupLabel {
     if (isToday(date)) return "Today";
     if (isYesterday(date)) return "Yesterday";
     const diff = differenceInCalendarDays(new Date(), date);
+    if (diff < 0) return "Upcoming";
     if (diff >= 0 && diff <= 7) return "This Week";
     return "Earlier";
   } catch {

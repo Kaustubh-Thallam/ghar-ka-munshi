@@ -27,6 +27,8 @@ export function HomePage() {
   const { submitTypedText } = useVoiceTurn();
 
   const [typeInsteadOpen, setTypeInsteadOpen] = useState(false);
+  const [generatingBriefing, setGeneratingBriefing] = useState(false);
+  const canWrite = member?.role !== "viewer";
 
   useEffect(() => {
     if (!hasLoaded) {
@@ -38,12 +40,17 @@ export function HomePage() {
   const todayLabel = format(new Date(), "EEEE, d MMM");
 
   const handleHeroMic = () => {
+    if (!canWrite) {
+      toast({ message: "Viewer accounts have read-only access", variant: "info" });
+      return;
+    }
     stop();
     unlockAudio();
     openOverlay("auto", "recording");
   };
 
   const handleRegenerateBriefing = async () => {
+    setGeneratingBriefing(true);
     try {
       await regenerateBriefing();
       toast({ message: "Briefing updated from latest household ledger", variant: "success" });
@@ -52,6 +59,8 @@ export function HomePage() {
         message: err instanceof Error ? err.message : "Could not refresh briefing",
         variant: "error",
       });
+    } finally {
+      setGeneratingBriefing(false);
     }
   };
 
@@ -71,7 +80,11 @@ export function HomePage() {
         </span>
       </section>
 
-      <BriefingCard briefing={briefing} onGenerate={() => void handleRegenerateBriefing()} />
+      <BriefingCard
+        briefing={briefing}
+        isGenerating={generatingBriefing}
+        onGenerate={() => void handleRegenerateBriefing()}
+      />
 
       <TodayStrip
         dueCount={briefing.stats.dueCount}
@@ -84,27 +97,33 @@ export function HomePage() {
       <Card variant="ledger" className="py-5 px-5 text-center space-y-3">
         <div className="space-y-1">
           <p className="font-heading text-lg font-semibold text-deep-brown-900">
-            Tell your Munshi what happened
+            {canWrite ? "Tell your Munshi what happened" : "Read-only household access"}
           </p>
           <p className="text-xs text-deep-brown-500">
-            Speak naturally in Hindi, Tamil, Telugu, Hinglish, or any Indian language
+            {canWrite
+              ? "Speak naturally in Hindi, Tamil, Telugu, Hinglish, or any Indian language"
+              : "You can ask questions and browse all shared family records."}
           </p>
         </div>
 
-        <div className="py-2 flex justify-center">
-          <MicButton size="hero" onClick={handleHeroMic} />
-        </div>
+        {canWrite && (
+          <>
+            <div className="py-2 flex justify-center">
+              <MicButton size="hero" onClick={handleHeroMic} />
+            </div>
 
-        <div className="flex items-center justify-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => setTypeInsteadOpen(true)}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-saffron-700 hover:text-saffron-800 underline underline-offset-4"
-          >
-            <Keyboard className="w-4 h-4" />
-            <span>Type instead</span>
-          </button>
-        </div>
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setTypeInsteadOpen(true)}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-saffron-700 hover:text-saffron-800 underline underline-offset-4"
+              >
+                <Keyboard className="w-4 h-4" />
+                <span>Type instead</span>
+              </button>
+            </div>
+          </>
+        )}
       </Card>
 
       <section className="space-y-3">
@@ -123,7 +142,14 @@ export function HomePage() {
         </div>
 
         <div className="space-y-2.5">
-          {recentEntries.map((entry) => (
+          {recentEntries.length === 0 ? (
+            <Card variant="ledger" className="p-5 text-center text-sm text-deep-brown-500">
+              {hasLoaded
+                ? "No household records yet. Tap the mic or Type instead to add your first note."
+                : "Loading recent records..."}
+            </Card>
+          ) : (
+            recentEntries.map((entry) => (
             <Card
               key={entry.id}
               variant="ledger"
@@ -151,7 +177,8 @@ export function HomePage() {
                 </div>
               </div>
             </Card>
-          ))}
+          ))
+          )}
         </div>
       </section>
 

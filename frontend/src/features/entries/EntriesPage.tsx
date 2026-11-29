@@ -19,8 +19,9 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Sheet } from "@/components/ui/Sheet";
 import { toast } from "@/components/ui/Toast";
+import { useAuthStore } from "@/hooks/stores/authStore";
 import { useLedgerStore } from "@/hooks/stores/ledgerStore";
-import { formatDateGroup, getEntryCategoryTab, type DateGroupLabel } from "@/lib/format";
+import { formatDateGroup, formatRupees, getEntryCategoryTab, type DateGroupLabel } from "@/lib/format";
 import type { EntryCategoryTab, HouseholdEntry } from "@/types/domain";
 import { EntryFormModal } from "./EntryFormModal";
 
@@ -34,12 +35,22 @@ const CATEGORY_TABS: { id: EntryCategoryTab; label: string }[] = [
   { id: "notes", label: "Notes" },
 ];
 
-const GROUP_ORDER: DateGroupLabel[] = ["Today", "Yesterday", "This Week", "Earlier"];
+const GROUP_ORDER: DateGroupLabel[] = ["Upcoming", "Today", "Yesterday", "This Week", "Earlier"];
 
 export function EntriesPage() {
   const [params] = useSearchParams();
   const initialTab = (params.get("tab") as EntryCategoryTab) || "all";
   const highlightId = params.get("highlight");
+
+  const { member } = useAuthStore();
+  const canWrite = member?.role !== "viewer";
+  const canMutate = (entry: HouseholdEntry) =>
+    Boolean(
+      member &&
+        (member.role === "owner" ||
+          member.role === "admin" ||
+          (member.role !== "viewer" && entry.addedById === member.id)),
+    );
 
   const {
     entries,
@@ -170,17 +181,19 @@ export function EntriesPage() {
             {entries.length} shared family records
           </p>
         </div>
-        <Button
-          variant="primary"
-          size="sm"
-          icon={<Plus className="w-4 h-4" />}
-          onClick={() => {
-            setEditingEntry(null);
-            setFormOpen(true);
-          }}
-        >
-          Add
-        </Button>
+        {canWrite && (
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Plus className="w-4 h-4" />}
+            onClick={() => {
+              setEditingEntry(null);
+              setFormOpen(true);
+            }}
+          >
+            Add
+          </Button>
+        )}
       </div>
 
       {/* Category Filter Tabs */}
@@ -215,7 +228,10 @@ export function EntriesPage() {
       <div className="relative">
         <Search className="w-4 h-4 text-deep-brown-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
+          id="entries-search"
+          name="search"
           type="search"
+          aria-label="Search household records"
           value={rawSearch}
           onChange={(e) => setRawSearch(e.target.value)}
           placeholder="Search bills, names, medicines, documents..."
@@ -277,6 +293,11 @@ export function EntriesPage() {
                                     Paid
                                   </Badge>
                                 )}
+                                {entry.status === "partial" && (
+                                  <Badge variant="warning" className="text-[10px]">
+                                    Partial
+                                  </Badge>
+                                )}
                                 {entry.status === "settled" && (
                                   <Badge variant="success" className="text-[10px]">
                                     Settled
@@ -287,7 +308,16 @@ export function EntriesPage() {
                                 {entry.title}
                               </h3>
                             </div>
-                            <Money amountMinor={entry.amountMinor} entryType={entry.type} size="md" />
+                            <div className="text-right shrink-0">
+                              <Money amountMinor={entry.amountMinor} entryType={entry.type} size="md" />
+                              {entry.status === "partial" &&
+                                entry.outstandingMinor !== null &&
+                                entry.outstandingMinor !== undefined && (
+                                  <p className="text-[11px] font-medium text-amber-800">
+                                    {formatRupees(entry.outstandingMinor)} left
+                                  </p>
+                                )}
+                            </div>
                           </div>
 
                           {entry.description && (
@@ -361,7 +391,9 @@ export function EntriesPage() {
             )}
 
             <div className="flex flex-wrap gap-2.5 pt-2">
-              {selectedEntry.type === "bill_due" && selectedEntry.status === "open" && (
+              {canMutate(selectedEntry) &&
+                selectedEntry.type === "bill_due" &&
+                selectedEntry.status === "open" && (
                 <Button
                   variant="forest"
                   size="md"
@@ -386,9 +418,10 @@ export function EntriesPage() {
                 </Button>
               )}
 
-              {(selectedEntry.type === "money_lent" ||
-                selectedEntry.type === "money_borrowed") &&
-                selectedEntry.status === "open" && (
+              {canMutate(selectedEntry) &&
+                (selectedEntry.type === "money_lent" ||
+                  selectedEntry.type === "money_borrowed") &&
+                (selectedEntry.status === "open" || selectedEntry.status === "partial") && (
                   <Button
                     variant="forest"
                     size="md"
@@ -416,27 +449,31 @@ export function EntriesPage() {
                   </Button>
                 )}
 
-              <Button
-                variant="secondary"
-                size="md"
-                icon={<Pencil className="w-4 h-4" />}
-                onClick={() => {
-                  setEditingEntry(selectedEntry);
-                  setSelectedEntry(null);
-                  setFormOpen(true);
-                }}
-              >
-                Edit
-              </Button>
+              {canMutate(selectedEntry) && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    icon={<Pencil className="w-4 h-4" />}
+                    onClick={() => {
+                      setEditingEntry(selectedEntry);
+                      setSelectedEntry(null);
+                      setFormOpen(true);
+                    }}
+                  >
+                    Edit
+                  </Button>
 
-              <Button
-                variant="destructive"
-                size="md"
-                icon={<Trash2 className="w-4 h-4" />}
-                onClick={() => setDeleteTarget(selectedEntry)}
-              >
-                Delete
-              </Button>
+                  <Button
+                    variant="destructive"
+                    size="md"
+                    icon={<Trash2 className="w-4 h-4" />}
+                    onClick={() => setDeleteTarget(selectedEntry)}
+                  >
+                    Delete
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         )}

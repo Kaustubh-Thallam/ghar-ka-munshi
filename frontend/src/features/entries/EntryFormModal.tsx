@@ -100,9 +100,11 @@ export function EntryFormModal({
           </label>
           <select
             id="entry-type"
+            name="type"
+            disabled={Boolean(editingEntry)}
             value={type}
             onChange={(e) => setType(e.target.value as EntryType)}
-            className="w-full h-12 rounded-xl border border-deep-brown-200 bg-cream-50 px-3.5 text-deep-brown-900 focus:border-saffron-500 focus:bg-white"
+            className="w-full h-12 rounded-xl border border-deep-brown-200 bg-cream-50 px-3.5 text-deep-brown-900 disabled:opacity-60 focus:border-saffron-500 focus:bg-white"
           >
             {ENTRY_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -110,6 +112,11 @@ export function EntryFormModal({
               </option>
             ))}
           </select>
+          {editingEntry && (
+            <p className="text-[11px] text-deep-brown-500">
+              Record category cannot be changed after saving.
+            </p>
+          )}
         </div>
 
         <Input

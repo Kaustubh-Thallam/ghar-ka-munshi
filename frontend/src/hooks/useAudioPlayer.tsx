@@ -84,14 +84,6 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       setAutoplayBlocked(false);
 
       if (!url) {
-        // When backend TTS WAV URL is unavailable (e.g. local frontend demo mode),
-        // simulate active playback state cleanly without robotic browser speechSynthesis.
-        setIsPlaying(true);
-        setCurrentId(id);
-        demoTimerRef.current = window.setTimeout(() => {
-          setIsPlaying(false);
-          setCurrentId(null);
-        }, 3200);
         return;
       }
 

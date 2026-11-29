@@ -117,6 +117,9 @@ export function WelcomePage() {
         res.members.some((m) => m.id === prev) ? prev : res.members[0]?.id || "",
       );
     } catch (err) {
+      setLookupHousehold(null);
+      setLookupMembers([]);
+      setSelectedMemberId("");
       if (!silent) {
         toast({
           message: err instanceof Error ? err.message : "Household not found",

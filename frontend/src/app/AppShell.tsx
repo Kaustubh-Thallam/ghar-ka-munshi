@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { toast } from "@/components/ui/Toast";
 import { BookOpen, Home, MessageCircle, Settings, Users } from "lucide-react";
 import { useAuthStore } from "@/hooks/stores/authStore";
 import { useVoiceStore } from "@/hooks/stores/voiceStore";
@@ -18,6 +19,10 @@ export function AppShell() {
   const [typeInsteadOpen, setTypeInsteadOpen] = useState(false);
 
   const handleOpenMic = () => {
+    if (member?.role === "viewer") {
+      toast({ message: "Viewer accounts have read-only access. Ask questions in the Ask tab.", variant: "info" });
+      return;
+    }
     stop();
     unlockAudio();
     openOverlay("auto", "recording");

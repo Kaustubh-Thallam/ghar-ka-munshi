@@ -34,7 +34,12 @@ export function TypeInsteadSheet({ isOpen, onClose, onSubmit }: TypeInsteadSheet
       subtitle="Write in English, Hinglish, Tanglish, or any Indian language"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        <label htmlFor="type-instead-note" className="sr-only">
+          Household note
+        </label>
         <textarea
+          id="type-instead-note"
+          name="note"
           rows={4}
           value={text}
           onChange={(e) => setText(e.target.value)}

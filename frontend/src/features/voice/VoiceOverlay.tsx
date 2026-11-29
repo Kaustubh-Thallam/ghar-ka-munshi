@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Keyboard,
   Loader2,
+  Mic,
   Pause,
   RotateCcw,
   Sparkles,
@@ -17,6 +18,7 @@ import { Money } from "@/components/common/Money";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useAuthStore } from "@/hooks/stores/authStore";
+import { usePrefsStore } from "@/hooks/stores/prefsStore";
 import { useVoiceStore } from "@/hooks/stores/voiceStore";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useRecorder } from "@/hooks/useRecorder";
@@ -32,6 +34,7 @@ interface VoiceOverlayProps {
 
 export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
   const { member } = useAuthStore();
+  const holdToTalk = usePrefsStore((s) => s.holdToTalk);
   const {
     isOpen,
     phase,
@@ -57,6 +60,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
   const [largeAmountPending, setLargeAmountPending] = useState<number | null>(null);
 
   const recorder = useRecorder({
+    autoStopOnSilence: !holdToTalk,
     onRecordingComplete: (blob, durationMs) => {
       void submitVoiceBlob(blob, durationMs);
     },
@@ -74,6 +78,19 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, phase]);
+
+  useEffect(() => {
+    if (!holdToTalk || !isOpen || phase !== "recording" || !recorder.isRecording) return;
+    const handleRelease = () => {
+      recorder.stopRecording();
+    };
+    window.addEventListener("pointerup", handleRelease, { once: true });
+    window.addEventListener("pointercancel", handleRelease, { once: true });
+    return () => {
+      window.removeEventListener("pointerup", handleRelease);
+      window.removeEventListener("pointercancel", handleRelease);
+    };
+  }, [holdToTalk, isOpen, phase, recorder]);
 
   if (!isOpen) return null;
 
@@ -198,7 +215,9 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                       <p className="font-heading text-xl font-bold text-deep-brown-900">
                         {recorder.countdownSec !== null
                           ? `Stopping in ${recorder.countdownSec}...`
-                          : "Listening in any Indian language..."}
+                          : holdToTalk
+                            ? "Release mic when done speaking"
+                            : "Listening in any Indian language..."}
                       </p>
                       <p className="text-sm text-deep-brown-500 mt-1 tabular-nums">
                         0:{String(recorder.elapsedSec).padStart(2, "0")} / 0:30
@@ -276,27 +295,29 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                         <Volume2 className="w-4 h-4" />
                         Munshi Read-Back
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          isPlaying && currentId === "voice-review"
-                            ? stop()
-                            : void playUrl(tts?.audioUrl, "voice-review")
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-saffron-700 border border-saffron-200 shadow-card-sm hover:bg-saffron-100"
-                      >
-                        {isPlaying && currentId === "voice-review" ? (
-                          <>
-                            <Pause className="w-3.5 h-3.5" />
-                            <span>Playing...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Volume2 className="w-3.5 h-3.5" />
-                            <span>Replay Voice</span>
-                          </>
-                        )}
-                      </button>
+                      {tts?.audioUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isPlaying && currentId === "voice-review"
+                              ? stop()
+                              : void playUrl(tts.audioUrl, "voice-review")
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-saffron-700 border border-saffron-200 shadow-card-sm hover:bg-saffron-100"
+                        >
+                          {isPlaying && currentId === "voice-review" ? (
+                            <>
+                              <Pause className="w-3.5 h-3.5" />
+                              <span>Playing...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="w-3.5 h-3.5" />
+                              <span>Replay Voice</span>
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
                     <p className="text-sm text-deep-brown-900 leading-relaxed">{readBackText}</p>
                   </div>
@@ -320,9 +341,23 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                   ))}
                 </div>
 
-                <p className="text-center text-xs font-medium text-deep-brown-600 bg-cream-200/50 rounded-xl py-2 px-3">
-                  Say "Yes" / "Haan" / "Aamaa" / "Avunu" or tap Save below
-                </p>
+                <div className="flex items-center justify-between gap-2 bg-cream-200/50 rounded-xl py-2 px-3">
+                  <p className="text-xs font-medium text-deep-brown-600">
+                    Say &ldquo;Yes&rdquo; / &ldquo;Haan&rdquo; / &ldquo;Aamaa&rdquo; / &ldquo;Avunu&rdquo; or edit by voice
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stop();
+                      unlockAudio();
+                      setPhase("recording");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-saffron-100 hover:bg-saffron-200 text-saffron-800 px-3 py-1 text-xs font-semibold shrink-0 transition-colors"
+                  >
+                    <Mic className="w-3.5 h-3.5" />
+                    <span>Reply by Voice</span>
+                  </button>
+                </div>
 
                 <div className="flex items-center gap-2.5 pt-1">
                   <Button
@@ -358,18 +393,20 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                 <div className="ledger-paper rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-saffron-700">Munshi Answer</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        isPlaying && currentId === "voice-answer"
-                          ? stop()
-                          : void playUrl(tts?.audioUrl, "voice-answer")
-                      }
-                      className="inline-flex items-center gap-1 rounded-full bg-saffron-50 px-3 py-1 text-xs font-semibold text-saffron-700 border border-saffron-200"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" />
-                      <span>{isPlaying && currentId === "voice-answer" ? "Playing..." : "Listen"}</span>
-                    </button>
+                    {tts?.audioUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isPlaying && currentId === "voice-answer"
+                            ? stop()
+                            : void playUrl(tts.audioUrl, "voice-answer")
+                        }
+                        className="inline-flex items-center gap-1 rounded-full bg-saffron-50 px-3 py-1 text-xs font-semibold text-saffron-700 border border-saffron-200"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>{isPlaying && currentId === "voice-answer" ? "Playing..." : "Listen"}</span>
+                      </button>
+                    )}
                   </div>
                   <p className="text-base text-deep-brown-900 leading-relaxed">{answerText}</p>
                 </div>

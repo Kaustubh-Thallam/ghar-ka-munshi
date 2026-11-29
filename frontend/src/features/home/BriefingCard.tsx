@@ -6,13 +6,16 @@ import type { BriefingSummary } from "@/types/domain";
 interface BriefingCardProps {
   briefing: BriefingSummary;
   onGenerate: () => void;
+  isGenerating?: boolean;
 }
 
-export function BriefingCard({ briefing, onGenerate }: BriefingCardProps) {
+export function BriefingCard({ briefing, onGenerate, isGenerating = false }: BriefingCardProps) {
   const { isPlaying, currentId, playUrl, stop, unlockAudio } = useAudioPlayer();
   const playingThis = isPlaying && currentId === "briefing-today";
+  const hasAudio = Boolean(briefing.tts?.audioUrl);
 
   const handleTogglePlay = () => {
+    if (!hasAudio) return;
     unlockAudio();
     if (playingThis) {
       stop();
@@ -41,11 +44,12 @@ export function BriefingCard({ briefing, onGenerate }: BriefingCardProps) {
           <button
             type="button"
             onClick={onGenerate}
-            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-deep-brown-600 hover:bg-cream-200 transition-colors"
+            disabled={isGenerating}
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-deep-brown-600 hover:bg-cream-200 disabled:opacity-50 transition-colors"
             title="Refresh briefing from current records"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Generate briefing</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? "animate-spin" : ""}`} />
+            <span>{isGenerating ? "Updating..." : "Generate briefing"}</span>
           </button>
         </div>
 
@@ -55,12 +59,19 @@ export function BriefingCard({ briefing, onGenerate }: BriefingCardProps) {
           <button
             type="button"
             onClick={handleTogglePlay}
-            className="inline-flex items-center gap-2.5 rounded-full bg-deep-brown-900 hover:bg-deep-brown-800 text-cream-50 pl-2 pr-4 py-1.5 text-xs font-semibold shadow-card-sm transition-colors"
+            disabled={!hasAudio}
+            className="inline-flex items-center gap-2.5 rounded-full bg-deep-brown-900 hover:bg-deep-brown-800 disabled:opacity-50 text-cream-50 pl-2 pr-4 py-1.5 text-xs font-semibold shadow-card-sm transition-colors"
           >
             <span className="w-7 h-7 rounded-full bg-gradient-saffron text-white flex items-center justify-center">
               {playingThis ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
             </span>
-            <span>{playingThis ? "Playing briefing..." : "Listen to briefing"}</span>
+            <span>
+              {!hasAudio
+                ? "Audio unavailable"
+                : playingThis
+                  ? "Playing briefing..."
+                  : "Listen to briefing"}
+            </span>
           </button>
 
           {playingThis && (
