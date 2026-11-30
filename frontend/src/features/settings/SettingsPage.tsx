@@ -193,22 +193,17 @@ export function SettingsPage() {
                 key={scale}
                 type="button"
                 onClick={() => {
-                  const prevScale = fontScale;
                   const seq = ++fontSeqRef.current;
                   setFontScale(scale);
                   void endpoints
                     .updateMe({ fontScale: scale })
                     .then((updated) => {
-                      if (seq !== fontSeqRef.current) return;
-                      updateMember(updated);
+                      if (seq === fontSeqRef.current) {
+                        updateMember(updated);
+                      }
                     })
-                    .catch((err) => {
-                      if (seq !== fontSeqRef.current) return;
-                      setFontScale(prevScale);
-                      toast({
-                        message: err instanceof Error ? err.message : "Could not save text size",
-                        variant: "error",
-                      });
+                    .catch(() => {
+                      // Local display comfort stays applied even if offline or server unreachable
                     });
                 }}
                 className={`h-11 rounded-xl border text-sm font-semibold transition-all ${

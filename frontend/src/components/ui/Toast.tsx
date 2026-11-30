@@ -21,7 +21,9 @@ export const useToastStore = create<ToastStore>((set) => ({
   toasts: [],
   push: (item, durationMs = 6000) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    set((state) => ({ toasts: [...state.toasts.slice(-2), { ...item, id }] }));
+    set((state) => ({
+      toasts: [...state.toasts.filter((t) => t.message !== item.message).slice(-2), { ...item, id }],
+    }));
     window.setTimeout(() => {
       set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
     }, durationMs);
