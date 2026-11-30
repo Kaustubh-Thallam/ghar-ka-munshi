@@ -8,13 +8,18 @@ import type { AppEventBus } from '../../lib/events.js';
 import type { AuthContext } from '../../plugins/auth.js';
 import { requireDb } from '../households/service.js';
 import { synthesizeAndCacheTts } from '../tts/service.js';
-import { selectBriefingContent } from './selector.js';
+import {
+  selectBriefingContent,
+  selectHouseholdAlerts,
+  type HouseholdAlertDTO,
+} from './selector.js';
 
 export interface BriefingService {
   getTodayBriefing(
     ctx: AuthContext,
     opts?: { forceRegenerate?: boolean },
   ): Promise<BriefingDTO>;
+  getAlerts(ctx: AuthContext): Promise<{ alerts: HouseholdAlertDTO[]; date: string }>;
   invalidateHousehold(householdId: string): void;
 }
 
@@ -126,6 +131,47 @@ export function getBriefingService(deps: AppDeps): BriefingService {
 
       cache.set(cacheKey, briefing);
       return briefing;
+    },
+
+    async getAlerts(ctx) {
+      const db = requireDb(deps.db);
+      const now = deps.clock.now();
+      const [hhRow] = await db
+        .select({
+          timezone: households.timezone,
+          gasCycleDays: households.gasCycleDays,
+        })
+        .from(households)
+        .where(and(eq(households.id, ctx.householdId), isNull(households.deletedAt)))
+        .limit(1);
+
+      const timeZone = hhRow?.timezone ?? deps.env.DEFAULT_TIMEZONE;
+      const gasCycleDays = hhRow?.gasCycleDays ?? 21;
+      const activeEntries = await db
+        .select({
+          id: entries.id,
+          type: entries.type,
+          status: entries.status,
+          title: entries.title,
+          contactName: entries.contactName,
+          amountMinor: entries.amountMinor,
+          outstandingMinor: entries.outstandingMinor,
+          eventDate: entries.eventDate,
+          dueDate: entries.dueDate,
+          createdAt: entries.createdAt,
+        })
+        .from(entries)
+        .where(and(eq(entries.householdId, ctx.householdId), isNull(entries.deletedAt)));
+
+      return {
+        date: getLocalTodayIso(now, timeZone),
+        alerts: selectHouseholdAlerts({
+          entries: activeEntries,
+          now,
+          timeZone,
+          gasCycleDays,
+        }),
+      };
     },
   };
 

@@ -556,6 +556,25 @@ export function createFakeLlmProvider(): LlmProvider {
       }
 
       if (input.entries.length === 0) {
+        const q = input.question.toLowerCase();
+        if (q.includes('owe us') || q.includes('owes us') || q.includes('kis se paise')) {
+          return {
+            answerText: 'No one currently owes pending money in your household.',
+            citedEntryIds: [],
+          };
+        }
+        if (q.includes('we owe')) {
+          return {
+            answerText: 'Your household has no pending borrowed amounts to repay.',
+            citedEntryIds: [],
+          };
+        }
+        if (q.includes('bill') || q.includes('due')) {
+          return {
+            answerText: 'No pending bills are due right now.',
+            citedEntryIds: [],
+          };
+        }
         return {
           answerText: 'No matching records found in your household.',
           citedEntryIds: [],

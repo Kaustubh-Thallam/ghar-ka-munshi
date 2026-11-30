@@ -82,10 +82,15 @@ describe('Ask FAQ & security scope guard', () => {
     ).toBe('app_faq');
 
     const enFaq = getLocalizedFaqAnswer('How do I use this app?', 'en-IN');
+    const createFaq = getLocalizedFaqAnswer('How do I create a record', 'en-IN');
+    const alertFaq = getLocalizedFaqAnswer('How do due notifications and alerts work?', 'en-IN');
     const teFaq = getLocalizedFaqAnswer('How do I use this app?', 'te-IN');
     const hiFaq = getLocalizedFaqAnswer('How do I invite family members?', 'hi-IN');
 
-    expect(enFaq).toContain('Mic');
+    expect(enFaq).toContain('shared voice family ledger');
+    expect(createFaq).toContain('To create a record');
+    expect(createFaq).not.toBe(enFaq);
+    expect(alertFaq).toContain('Bell icon');
     expect(teFaq).toContain('ఇంటి మున్షీ');
     expect(hiFaq).toContain('कोड');
 

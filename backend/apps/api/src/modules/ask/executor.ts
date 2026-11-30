@@ -47,17 +47,68 @@ const entrySelectCols = {
   creatorDisplayName: members.displayName,
 };
 
+const ASK_STOPWORDS = new Set([
+  'who',
+  'what',
+  'when',
+  'where',
+  'which',
+  'why',
+  'how',
+  'are',
+  'was',
+  'were',
+  'does',
+  'did',
+  'have',
+  'has',
+  'had',
+  'the',
+  'and',
+  'for',
+  'from',
+  'with',
+  'this',
+  'that',
+  'our',
+  'your',
+  'any',
+  'owe',
+  'owes',
+  'owed',
+  'money',
+  'records',
+  'record',
+  'entries',
+  'entry',
+  'app',
+  'can',
+  'could',
+  'tell',
+  'show',
+  'give',
+  'find',
+  'about',
+  'please',
+  'kis',
+  'kab',
+  'kya',
+  'kaun',
+  'kitna',
+  'koi',
+]);
+
 function buildTermOrConditions(terms: readonly string[]): SQL | undefined {
   const perTerm: SQL[] = [];
   for (const rawTerm of terms) {
     const term = rawTerm.trim();
-    if (term.length < 2) {
+    if (term.length < 3 || ASK_STOPWORDS.has(term.toLowerCase())) {
       continue;
     }
     const likePattern = `%${escapeLike(term)}%`;
     const cond = or(
       sql`${entries.searchTsv} @@ plainto_tsquery('simple', ${term})`,
-      sql`similarity(${entries.searchText}, ${term}) > 0.15`,
+      sql`similarity(${entries.searchText}, ${term}) > 0.35`,
       sql`${entries.searchText} ILIKE ${likePattern} ESCAPE '\\'`,
       sql`${entries.title} ILIKE ${likePattern} ESCAPE '\\'`,
     );
@@ -133,12 +184,18 @@ export async function executeAskQuery(params: {
     .orderBy(desc(entries.createdAt), desc(entries.id))
     .limit(limit);
 
-  // Broad fallback if structured filters matched nothing on general search
-  if (rows.length === 0 && params.plan.queryKind === 'general_search') {
+  // Broad fallback ONLY on open-ended general_search when explicit filters weren't set
+  const hasStructuredFilter =
+    Boolean(params.plan.types?.length) ||
+    Boolean(params.plan.categories?.length) ||
+    Boolean(params.plan.statuses?.length) ||
+    Boolean(params.plan.contactName);
+
+  if (rows.length === 0 && params.plan.queryKind === 'general_search' && !hasStructuredFilter) {
     const fallbackTerms = params.question
       .replace(/[^\p{L}\p{N}\s]/gu, ' ')
       .split(/\s+/)
-      .filter((w) => w.length >= 3)
+      .filter((w) => w.length >= 3 && !ASK_STOPWORDS.has(w.toLowerCase()))
       .slice(0, 6);
     const fallbackCond = buildTermOrConditions(fallbackTerms);
     if (fallbackCond) {

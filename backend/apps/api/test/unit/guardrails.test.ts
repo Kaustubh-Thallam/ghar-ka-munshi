@@ -190,6 +190,17 @@ describe('guardrails domain', () => {
     });
     expect(missingCitationsWhenRowsExist.grounded).toBe(false);
     expect(missingCitationsWhenRowsExist.citedEntryIds).toEqual(['e-1', 'e-2']);
+
+    const emptyCitationsNoNumbersHonest = verifyAskGrounding({
+      answerText: 'No one currently owes pending money in your household.',
+      citedEntryIds: [],
+      retrievedEntries: rows,
+    });
+    expect(emptyCitationsNoNumbersHonest.grounded).toBe(true);
+    expect(emptyCitationsNoNumbersHonest.citedEntryIds).toEqual([]);
+    expect(emptyCitationsNoNumbersHonest.answerText).toBe(
+      'No one currently owes pending money in your household.',
+    );
   });
 
   it('handles leading-dot decimals, negative signs, ISO dates, empty items, and count/date collisions in read-back', () => {

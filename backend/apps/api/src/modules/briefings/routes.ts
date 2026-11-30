@@ -35,4 +35,18 @@ export const briefingRoutes: FastifyPluginAsync<AppDeps> = async (fastify, deps)
       };
     },
   );
+
+  fastify.get(
+    '/briefings/alerts',
+    {
+      preHandler: [requireAuth],
+    },
+    async (request) => {
+      const data = await briefingService.getAlerts(request.ctx!);
+      return {
+        data,
+        meta: { requestId: request.id },
+      };
+    },
+  );
 };

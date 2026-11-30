@@ -290,6 +290,114 @@ describe.skipIf(!HAS_DB)('Ask & Briefings pipelines (M6)', () => {
     expect(genRes.statusCode).toBe(200);
     expect(genRes.json().data.briefingDate).toBe('2026-11-29');
 
+    // Upcoming bill within 7-day window also triggers GET /briefings/alerts prior reminder
+    const alertsRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/briefings/alerts',
+      headers: { cookie },
+    });
+    expect(alertsRes.statusCode).toBe(200);
+    const alertKinds = alertsRes.json().data.alerts.map((a: { kind: string }) => a.kind);
+    expect(alertKinds).toContain('due_today');
+    expect(alertKinds).toContain('upcoming_due');
+    expect(alertKinds).toContain('gas_refill');
+    expect(alertKinds).toContain('pending_money');
+
+    await app.close();
+  });
+
+  it('never leaks unrelated records on "Who owes us money?" when loans are settled and gives distinct FAQ replies', async () => {
+    const clock: Clock = { now: () => new Date('2026-11-30T08:00:00Z') };
+    const app = await buildApp({ env: makeTestEnv(), db: dbHandle.db, clock });
+
+    const hhRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/households',
+      payload: { householdName: 'Clean Ask Home', displayName: 'Amma', pin: '4829', replyLanguage: 'en-IN' },
+    });
+    const hh = hhRes.json().data.household;
+    createdHouseholdIds.push(hh.id);
+    const cookie = cookieHeader(hhRes);
+
+    // Seed settled loan + unrelated health/doc/gas records
+    const settledLoan = (
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/entries',
+        headers: { cookie },
+        payload: {
+          type: 'money_lent',
+          title: 'Ramesh ji ko 500 udhaar',
+          contactName: 'Ramesh ji',
+          amountMinor: 50000,
+          eventDate: '2026-11-20',
+        },
+      })
+    ).json().data;
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/entries/${settledLoan.id}`,
+      headers: { cookie },
+      payload: { status: 'settled' },
+    });
+
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie },
+      payload: { type: 'document_location', title: 'Property papers & LIC policy folder', eventDate: '2026-10-30' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie },
+      payload: { type: 'health_note', title: 'Dr. Meera BP medicine', eventDate: '2026-11-24' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie },
+      payload: { type: 'gas_booked', title: 'Indane LPG cylinder book', amountMinor: 90300, eventDate: '2026-11-07' },
+    });
+
+    const owesRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ask',
+      headers: { cookie },
+      payload: { question: 'Who owes us money?' },
+    });
+    expect(owesRes.statusCode).toBe(200);
+    expect(owesRes.json().data.citedEntries).toEqual([]);
+    expect(owesRes.json().data.answerText).toContain('No one currently owes');
+
+    const [useAppRes, createRes, alertsFaqRes] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/ask',
+        headers: { cookie },
+        payload: { question: 'How do I use this app?' },
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/ask',
+        headers: { cookie },
+        payload: { question: 'How do I create a record' },
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/ask',
+        headers: { cookie },
+        payload: { question: 'How do due alerts work?' },
+      }),
+    ]);
+
+    const useText = useAppRes.json().data.answerText;
+    const createText = createRes.json().data.answerText;
+    const alertsText = alertsFaqRes.json().data.answerText;
+    expect(createText).not.toBe(useText);
+    expect(alertsText).not.toBe(useText);
+    expect(createText).not.toBe(alertsText);
+
     await app.close();
   });
 });

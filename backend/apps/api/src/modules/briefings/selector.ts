@@ -144,6 +144,81 @@ const BRIEFING_PHRASES: Record<string, BriefingLocalePhrases> = {
     billWord: (count) => `${count} വരാനിരിക്കുന്ന ബില്ലുകൾ`,
     pendingReceive: (amt) => `${amt} രൂപ ലഭിക്കാനുണ്ട്`,
   },
+  'mr-IN': {
+    greeting: 'सुप्रभात!',
+    rupeesWord: 'रुपये',
+    overdueSince: (d) => `${d} पासून थकीत`,
+    dueToday: 'आज देय',
+    dueTomorrow: 'उद्या देय',
+    gasAgo: (days) => `गॅस ${days} दिवसांपूर्वी नोंदवला`,
+    owesPhrase: (c, a) => `${c} कडून ${a} येणे बाकी`.trim(),
+    owePhrase: (c, a) => `${c} यांना ${a} देणे बाकी`.trim(),
+    upToDate: 'सुप्रभात! आज तुमच्या कुटुंबाच्या खातेवहीत सर्व काही अद्ययावत आहे.',
+    nothingUrgent: (parts) =>
+      `सुप्रभात! आज तातडीचे काही नाही; ${parts.join(' आणि ')}.`,
+    billWord: (count) => `${count} आगामी बिले`,
+    pendingReceive: (amt) => `${amt} रुपये येणे बाकी`,
+  },
+  'gu-IN': {
+    greeting: 'સુપ્રભાત!',
+    rupeesWord: 'રૂપિયા',
+    overdueSince: (d) => `${d} થી બાકી`,
+    dueToday: 'આજે ભરવાનું છે',
+    dueTomorrow: 'આવતીકાલે ભરવાનું છે',
+    gasAgo: (days) => `ગેસ ${days} દિવસ પહેલાં નોંધાયો હતો`,
+    owesPhrase: (c, a) => `${c} પાસેથી ${a} લેવાના બાકી`.trim(),
+    owePhrase: (c, a) => `${c} ને ${a} આપવાના બાકી`.trim(),
+    upToDate: 'સુપ્રભાત! આજે તમારા પરિવારની ખાતાવહીમાં બધું અપડેટ છે.',
+    nothingUrgent: (parts) =>
+      `સુપ્રભાત! આજે કોઈ તાત્કાલિક કામ નથી; ${parts.join(' અને ')}.`,
+    billWord: (count) => `${count} આગામી બિલ`,
+    pendingReceive: (amt) => `${amt} રૂપિયા લેવાના બાકી`,
+  },
+  'pa-IN': {
+    greeting: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ!',
+    rupeesWord: 'ਰੁਪਏ',
+    overdueSince: (d) => `${d} ਤੋਂ ਬਕਾਇਆ`,
+    dueToday: 'ਅੱਜ ਦੇਣਾ ਹੈ',
+    dueTomorrow: 'ਕੱਲ੍ਹ ਦੇਣਾ ਹੈ',
+    gasAgo: (days) => `ਗੈਸ ${days} ਦਿਨ ਪਹਿਲਾਂ ਦਰਜ ਹੋਇਆ ਸੀ`,
+    owesPhrase: (c, a) => `${c} ਤੋਂ ${a} ਲੈਣੇ ਬਾਕੀ`.trim(),
+    owePhrase: (c, a) => `${c} ਨੂੰ ${a} ਦੇਣੇ ਬਾਕੀ`.trim(),
+    upToDate: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਅੱਜ ਤੁਹਾਡੇ ਘਰ ਦੀ ਵਹੀਖਾਤਾ ਵਿੱਚ ਸਭ ਠੀਕ ਹੈ।',
+    nothingUrgent: (parts) =>
+      `ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਅੱਜ ਕੋਈ ਜ਼ਰੂਰੀ ਕੰਮ ਨਹੀਂ; ${parts.join(' ਅਤੇ ')}.`,
+    billWord: (count) => `${count} ਆਉਣ ਵਾਲੇ ਬਿੱਲ`,
+    pendingReceive: (amt) => `${amt} ਰੁਪਏ ਆਉਣੇ ਬਾਕੀ`,
+  },
+  'bn-IN': {
+    greeting: 'সুপ্রভাত!',
+    rupeesWord: 'টাকা',
+    overdueSince: (d) => `${d} থেকে বকেয়া`,
+    dueToday: 'আজ পরিশোধের দিন',
+    dueTomorrow: 'আগামীকাল পরিশোধের দিন',
+    gasAgo: (days) => `গ্যাস ${days} দিন আগে নথিভুক্ত হয়েছিল`,
+    owesPhrase: (c, a) => `${c}-এর কাছে ${a} পাওনা`.trim(),
+    owePhrase: (c, a) => `${c}-কে ${a} দিতে হবে`.trim(),
+    upToDate: 'সুপ্রভাত! আজ আপনার পরিবারের খাতায় সব কিছু হালনাগাদ আছে।',
+    nothingUrgent: (parts) =>
+      `সুপ্রভাত! আজ জরুরি কিছু নেই; ${parts.join(' এবং ')}.`,
+    billWord: (count) => `${count}টি আসন্ন বিল`,
+    pendingReceive: (amt) => `${amt} টাকা পাওয়ার বাকি`,
+  },
+  'or-IN': {
+    greeting: 'ସୁପ୍ରଭାତ!',
+    rupeesWord: 'ଟଙ୍କା',
+    overdueSince: (d) => `${d} ରୁ ବକେୟା`,
+    dueToday: 'ଆଜି ଦେବାକୁ ଅଛି',
+    dueTomorrow: 'ଆସନ୍ତାକାଲି ଦେବାକୁ ଅଛି',
+    gasAgo: (days) => `ଗ୍ୟାସ୍ ${days} ଦିନ ପୂର୍ବେ ଲେଖାଯାଇଥିଲା`,
+    owesPhrase: (c, a) => `${c} ଙ୍କ ଠାରୁ ${a} ପାଇବାକୁ ଅଛି`.trim(),
+    owePhrase: (c, a) => `${c} ଙ୍କୁ ${a} ଦେବାକୁ ଅଛି`.trim(),
+    upToDate: 'ସୁପ୍ରଭାତ! ଆଜି ଆପଣଙ୍କ ପରିବାର ଖାତାରେ ସବୁ ଠିକ୍ ଅଛି।',
+    nothingUrgent: (parts) =>
+      `ସୁପ୍ରଭାତ! ଆଜି ଜରୁରୀ କିଛି ନାହିଁ; ${parts.join(' ଏବଂ ')}.`,
+    billWord: (count) => `${count} ଆଗାମୀ ବିଲ୍`,
+    pendingReceive: (amt) => `${amt} ଟଙ୍କା ପାଇବାକୁ ବାକି`,
+  },
 };
 
 function getBriefingPhrases(language?: string): BriefingLocalePhrases {
@@ -321,4 +396,156 @@ export function selectBriefingContent(params: {
     items: selected,
     text: capWords(rawText, MAX_BRIEFING_WORDS),
   };
+}
+
+export type HouseholdAlertKind =
+  | 'overdue_bill'
+  | 'due_today'
+  | 'upcoming_due'
+  | 'gas_refill'
+  | 'pending_money';
+
+export interface HouseholdAlertDTO {
+  id: string;
+  kind: HouseholdAlertKind;
+  severity: 'high' | 'medium' | 'low';
+  entryId: string;
+  entryType: EntryType;
+  title: string;
+  contactName: string | null;
+  amountMinor: number | null;
+  dueDate: string | null;
+  daysDelta: number;
+}
+
+const UPCOMING_DUE_WINDOW_DAYS = 7;
+
+export function selectHouseholdAlerts(params: {
+  entries: readonly BriefingCandidateEntry[];
+  now: Date;
+  timeZone: string;
+  gasCycleDays: number;
+}): HouseholdAlertDTO[] {
+  const todayIso = getLocalTodayIso(params.now, params.timeZone);
+  const windowEndIso = shiftIsoDate(todayIso, UPCOMING_DUE_WINDOW_DAYS);
+  const alerts: HouseholdAlertDTO[] = [];
+
+  const openBills = params.entries
+    .filter(
+      (e) =>
+        e.type === 'bill_due' &&
+        e.status !== 'paid' &&
+        e.status !== 'settled' &&
+        e.status !== 'info' &&
+        e.dueDate !== null,
+    )
+    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+
+  for (const bill of openBills) {
+    const dueIso = bill.dueDate!;
+    if (dueIso < todayIso) {
+      alerts.push({
+        id: `alert-${bill.id}`,
+        kind: 'overdue_bill',
+        severity: 'high',
+        entryId: bill.id,
+        entryType: bill.type,
+        title: bill.title,
+        contactName: bill.contactName,
+        amountMinor: bill.outstandingMinor ?? bill.amountMinor,
+        dueDate: dueIso,
+        daysDelta: daysBetween(dueIso, todayIso),
+      });
+    } else if (dueIso === todayIso) {
+      alerts.push({
+        id: `alert-${bill.id}`,
+        kind: 'due_today',
+        severity: 'high',
+        entryId: bill.id,
+        entryType: bill.type,
+        title: bill.title,
+        contactName: bill.contactName,
+        amountMinor: bill.outstandingMinor ?? bill.amountMinor,
+        dueDate: dueIso,
+        daysDelta: 0,
+      });
+    } else if (dueIso <= windowEndIso) {
+      alerts.push({
+        id: `alert-${bill.id}`,
+        kind: 'upcoming_due',
+        severity: 'medium',
+        entryId: bill.id,
+        entryType: bill.type,
+        title: bill.title,
+        contactName: bill.contactName,
+        amountMinor: bill.outstandingMinor ?? bill.amountMinor,
+        dueDate: dueIso,
+        daysDelta: daysBetween(todayIso, dueIso),
+      });
+    }
+  }
+
+  // Prior gas refill reminder (starts 3 days before gasCycleDays)
+  const gasEntries = params.entries
+    .filter((e) => e.type === 'gas_booked' || e.type === 'gas_delivered')
+    .map((e) => ({
+      entry: e,
+      dateIso: e.eventDate ?? getLocalTodayIso(e.createdAt, params.timeZone),
+    }))
+    .sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+
+  const latestGas = gasEntries[0];
+  if (latestGas) {
+    const daysSinceGas = daysBetween(latestGas.dateIso, todayIso);
+    if (daysSinceGas >= Math.max(1, params.gasCycleDays - 3)) {
+      alerts.push({
+        id: `alert-${latestGas.entry.id}`,
+        kind: 'gas_refill',
+        severity: daysSinceGas >= params.gasCycleDays ? 'high' : 'medium',
+        entryId: latestGas.entry.id,
+        entryType: latestGas.entry.type,
+        title: latestGas.entry.title,
+        contactName: latestGas.entry.contactName,
+        amountMinor: latestGas.entry.amountMinor,
+        dueDate: null,
+        daysDelta: daysSinceGas,
+      });
+    }
+  }
+
+  // Open pending money >= 7 days
+  const pendingMoney = params.entries
+    .filter((e) => {
+      if (
+        (e.type !== 'money_lent' && e.type !== 'money_borrowed') ||
+        (e.status !== 'pending' && e.status !== 'partial')
+      ) {
+        return false;
+      }
+      const dateIso = e.eventDate ?? getLocalTodayIso(e.createdAt, params.timeZone);
+      return daysBetween(dateIso, todayIso) >= PENDING_LOAN_MIN_DAYS;
+    })
+    .sort((a, b) => {
+      const amtA = a.outstandingMinor ?? a.amountMinor ?? 0;
+      const amtB = b.outstandingMinor ?? b.amountMinor ?? 0;
+      return amtB - amtA;
+    });
+
+  for (const loan of pendingMoney) {
+    const dateIso = loan.eventDate ?? getLocalTodayIso(loan.createdAt, params.timeZone);
+    alerts.push({
+      id: `alert-${loan.id}`,
+      kind: 'pending_money',
+      severity: loan.type === 'money_borrowed' ? 'medium' : 'low',
+      entryId: loan.id,
+      entryType: loan.type,
+      title: loan.title,
+      contactName: loan.contactName,
+      amountMinor: loan.outstandingMinor ?? loan.amountMinor,
+      dueDate: loan.dueDate,
+      daysDelta: daysBetween(dateIso, todayIso),
+    });
+  }
+
+  return alerts;
 }

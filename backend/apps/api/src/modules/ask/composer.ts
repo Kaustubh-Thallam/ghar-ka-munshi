@@ -100,20 +100,14 @@ export async function answerHouseholdQuestion(
 
   if (guardDecision === 'app_faq') {
     let faqAnswer = answerFaqSafely({ question: input.question, language });
-    if (
-      !deps.env.USE_FAKE_PROVIDERS &&
-      language !== 'en-IN' &&
-      language !== 'hi-IN' &&
-      language !== 'te-IN' &&
-      language !== 'ta-IN'
-    ) {
+    if (!deps.env.USE_FAKE_PROVIDERS) {
       try {
         const composedFaq = await deps.llmProvider.composeAskAnswer({
           question: input.question,
           language,
           todayIso,
           entries: [],
-          faqContext: APP_FAQ_CONTEXT,
+          faqContext: `${faqAnswer} Full guide: ${APP_FAQ_CONTEXT}`,
         });
         if (composedFaq.answerText.trim()) {
           faqAnswer = composedFaq.answerText.trim();
@@ -161,20 +155,14 @@ export async function answerHouseholdQuestion(
 
   if (plan.queryKind === 'app_faq') {
     let faqAnswer = answerFaqSafely({ question: input.question, language });
-    if (
-      !deps.env.USE_FAKE_PROVIDERS &&
-      language !== 'en-IN' &&
-      language !== 'hi-IN' &&
-      language !== 'te-IN' &&
-      language !== 'ta-IN'
-    ) {
+    if (!deps.env.USE_FAKE_PROVIDERS) {
       try {
         const composedFaq = await deps.llmProvider.composeAskAnswer({
           question: input.question,
           language,
           todayIso,
           entries: [],
-          faqContext: APP_FAQ_CONTEXT,
+          faqContext: `${faqAnswer} Full guide: ${APP_FAQ_CONTEXT}`,
         });
         if (composedFaq.answerText.trim()) {
           faqAnswer = composedFaq.answerText.trim();

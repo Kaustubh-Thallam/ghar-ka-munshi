@@ -246,6 +246,14 @@ export function verifyAskGrounding(params: {
   }
 
   if (params.citedEntryIds.length === 0) {
+    // Allow an honest "no matching records" response (with no numbers) instead of dumping unrelated rows
+    if (foundNumbers.length === 0) {
+      return {
+        answerText: raw,
+        citedEntryIds: [],
+        grounded: true,
+      };
+    }
     return buildAskFallback(params.retrievedEntries);
   }
 
