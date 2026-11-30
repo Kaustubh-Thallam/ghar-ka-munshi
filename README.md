@@ -180,4 +180,5 @@ Use [`backend/render.yaml`](backend/render.yaml) or [`backend/apps/api/Dockerfil
 ## Contributors
 
 - **Kaustubh Thallam** — Backend architecture, Neon PostgreSQL schema, Sarvam/Groq voice & Q&A pipelines, briefings, guardrails
+- **Karthikeya** — Ledger CRUD/search/repayment endpoints, API performance tuning, cross-origin auth, and Docker setup
 - **Deepthi** — React + Vite UI, voice capture overlay, ledger workflows, responsive design
