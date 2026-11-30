@@ -176,6 +176,9 @@ export const entries = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index('entries_hh_created_id_idx')
+      .on(t.householdId, sql`${t.createdAt} DESC`, sql`${t.id} DESC`)
+      .where(isNull(t.deletedAt)),
     index('entries_hh_type_date_idx')
       .on(t.householdId, t.type, sql`coalesce(${t.eventDate}, ${t.dueDate}) DESC`)
       .where(isNull(t.deletedAt)),

@@ -10,29 +10,22 @@ import { AppError } from '../../lib/errors.js';
 
 export interface EntryRowWithAuthor {
   id: string;
-  householdId: string;
   type: EntryType;
   category: EntryCategory;
   status: EntryStatus;
   title: string;
   contactName: string | null;
-  contactKey: string | null;
   amountMinor: number | null;
-  currency: string;
   outstandingMinor: number | null;
   eventDate: string | null;
   dueDate: string | null;
   attributes: Record<string, unknown>;
   notes: string | null;
-  relatedEntryId: string | null;
   sourceCaptureId: string | null;
   language: string;
-  searchText: string;
   createdByMemberId: string;
-  updatedByMemberId: string;
   deletedAt: Date | null;
   createdAt: Date;
-  updatedAt: Date;
   creatorDisplayName: string | null;
 }
 

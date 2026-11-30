@@ -1,0 +1,1 @@
+CREATE INDEX "entries_hh_created_id_idx" ON "entries" USING btree ("household_id","created_at" DESC,"id" DESC) WHERE "entries"."deleted_at" is null;

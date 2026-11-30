@@ -7,11 +7,14 @@ if (
   !process.env.DIRECT_URL &&
   typeof process.loadEnvFile === 'function'
 ) {
-  for (const candidate of [
+  const candidates = [
     path.resolve(process.cwd(), '.env'),
     path.resolve(process.cwd(), '../../../.env'),
-    path.resolve(import.meta.dirname, '../../../.env'),
-  ]) {
+    ...(typeof import.meta.dirname === 'string'
+      ? [path.resolve(import.meta.dirname, '../../../.env')]
+      : []),
+  ];
+  for (const candidate of candidates) {
     if (existsSync(candidate)) {
       process.loadEnvFile(candidate);
       break;

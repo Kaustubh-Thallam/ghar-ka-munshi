@@ -98,23 +98,24 @@ export async function processVoiceTurn(
   const turnId = uuidv7();
   const transcript = input.text.trim();
 
-  const [hhRow] = await db
-    .select({ timezone: households.timezone })
-    .from(households)
-    .where(and(eq(households.id, ctx.householdId), isNull(households.deletedAt)))
-    .limit(1);
-
-  const [memberRow] = await db
-    .select({ replyLanguage: members.replyLanguage })
-    .from(members)
-    .where(
-      and(
-        eq(members.id, ctx.memberId),
-        eq(members.householdId, ctx.householdId),
-        isNull(members.deletedAt),
-      ),
-    )
-    .limit(1);
+  const [[hhRow], [memberRow]] = await Promise.all([
+    db
+      .select({ timezone: households.timezone })
+      .from(households)
+      .where(and(eq(households.id, ctx.householdId), isNull(households.deletedAt)))
+      .limit(1),
+    db
+      .select({ replyLanguage: members.replyLanguage })
+      .from(members)
+      .where(
+        and(
+          eq(members.id, ctx.memberId),
+          eq(members.householdId, ctx.householdId),
+          isNull(members.deletedAt),
+        ),
+      )
+      .limit(1),
+  ]);
 
   const timeZone = hhRow?.timezone ?? deps.env.DEFAULT_TIMEZONE;
   const todayIso = getLocalTodayIso(now, timeZone);

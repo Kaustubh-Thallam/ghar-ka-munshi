@@ -51,29 +51,22 @@ export interface InsertEntryRowInput {
 
 const entrySelectColumns = {
   id: entries.id,
-  householdId: entries.householdId,
   type: entries.type,
   category: entries.category,
   status: entries.status,
   title: entries.title,
   contactName: entries.contactName,
-  contactKey: entries.contactKey,
   amountMinor: entries.amountMinor,
-  currency: entries.currency,
   outstandingMinor: entries.outstandingMinor,
   eventDate: entries.eventDate,
   dueDate: entries.dueDate,
   attributes: entries.attributes,
   notes: entries.notes,
-  relatedEntryId: entries.relatedEntryId,
   sourceCaptureId: entries.sourceCaptureId,
   language: entries.language,
-  searchText: entries.searchText,
   createdByMemberId: entries.createdByMemberId,
-  updatedByMemberId: entries.updatedByMemberId,
   deletedAt: entries.deletedAt,
   createdAt: entries.createdAt,
-  updatedAt: entries.updatedAt,
   creatorDisplayName: members.displayName,
 };
 
@@ -305,7 +298,25 @@ export async function insertEntryRow(
       updatedByMemberId: values.updatedByMemberId,
       ...(values.now ? { createdAt: values.now, updatedAt: values.now } : {}),
     })
-    .returning();
+    .returning({
+      id: entries.id,
+      type: entries.type,
+      category: entries.category,
+      status: entries.status,
+      title: entries.title,
+      contactName: entries.contactName,
+      amountMinor: entries.amountMinor,
+      outstandingMinor: entries.outstandingMinor,
+      eventDate: entries.eventDate,
+      dueDate: entries.dueDate,
+      attributes: entries.attributes,
+      notes: entries.notes,
+      sourceCaptureId: entries.sourceCaptureId,
+      language: entries.language,
+      createdByMemberId: entries.createdByMemberId,
+      deletedAt: entries.deletedAt,
+      createdAt: entries.createdAt,
+    });
 
   if (!inserted) {
     throw new Error('Failed to insert entry');

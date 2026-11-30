@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import fastifyCompress from '@fastify/compress';
 import fastifyCookie from '@fastify/cookie';
 import fastifyCors from '@fastify/cors';
 import fastifyHelmet from '@fastify/helmet';
@@ -106,6 +107,11 @@ export async function buildApp(opts: BuildAppOptions = {}) {
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   });
 
+  await app.register(fastifyCompress, {
+    encodings: ['br', 'gzip'],
+    threshold: 1024,
+  });
+
   await app.register(fastifyCookie);
 
   await app.register(fastifyMultipart, {
@@ -127,6 +133,19 @@ export async function buildApp(opts: BuildAppOptions = {}) {
           'Retry-After': String(Math.max(1, Math.ceil(ctx.ttl / 1000))),
         },
       }),
+  });
+
+  const reqStartTime = Symbol('reqStartMs');
+  app.addHook('onRequest', async (request) => {
+    (request as unknown as Record<symbol, number>)[reqStartTime] = performance.now();
+  });
+  app.addHook('onSend', async (request, reply, payload) => {
+    const start = (request as unknown as Record<symbol, number | undefined>)[reqStartTime];
+    if (typeof start === 'number' && !reply.hasHeader('Server-Timing')) {
+      const dur = Math.max(0, performance.now() - start).toFixed(1);
+      reply.header('Server-Timing', `app;dur=${dur}`);
+    }
+    return payload;
   });
 
   app.setErrorHandler(createErrorHandler());
@@ -177,6 +196,13 @@ export async function buildApp(opts: BuildAppOptions = {}) {
     await app.register(fastifyStatic, {
       root: webDistDir,
       wildcard: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.includes(`${path.sep}assets${path.sep}`) || filePath.includes('/assets/')) {
+          res.header('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (filePath.endsWith('.html')) {
+          res.header('Cache-Control', 'no-cache');
+        }
+      },
       allowedPath: (pathname, _root, request) => {
         const reqPath = request.url.split('?')[0] ?? request.url;
         return (

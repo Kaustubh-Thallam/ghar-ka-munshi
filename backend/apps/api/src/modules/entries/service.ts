@@ -123,15 +123,17 @@ export async function listEntries(
   query: ListEntriesQuery,
   now: Date,
 ): Promise<{ entries: EntryDTO[]; nextCursor: string | null }> {
-  const timeZone = await getHouseholdTimezone(db, ctx.householdId);
-  const { rows, nextCursor } = await listEntriesRepo(db, {
-    householdId: ctx.householdId,
-    ...(query.category ? { category: query.category } : {}),
-    ...(query.status ? { status: query.status } : {}),
-    ...(query.q ? { q: query.q } : {}),
-    ...(query.cursor ? { cursor: query.cursor } : {}),
-    limit: query.limit,
-  });
+  const [timeZone, { rows, nextCursor }] = await Promise.all([
+    getHouseholdTimezone(db, ctx.householdId),
+    listEntriesRepo(db, {
+      householdId: ctx.householdId,
+      ...(query.category ? { category: query.category } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.q ? { q: query.q } : {}),
+      ...(query.cursor ? { cursor: query.cursor } : {}),
+      limit: query.limit,
+    }),
+  ]);
 
   return {
     entries: rows.map((row) => toEntryDTO(row, now, timeZone)),
@@ -250,7 +252,10 @@ export async function updateEntry(
   input: UpdateEntryInput,
   now: Date,
 ): Promise<EntryDTO> {
-  const existing = await findEntryById(db, ctx.householdId, entryId);
+  const [existing, timeZone] = await Promise.all([
+    findEntryById(db, ctx.householdId, entryId),
+    getHouseholdTimezone(db, ctx.householdId),
+  ]);
   if (!existing) {
     throw new AppError('NOT_FOUND', 'Entry not found');
   }
@@ -258,7 +263,6 @@ export async function updateEntry(
     throw new AppError('FORBIDDEN', 'You do not have permission to edit this entry');
   }
 
-  const timeZone = await getHouseholdTimezone(db, ctx.householdId);
   assertDatesInBounds(input.eventDate, input.dueDate, now, timeZone);
 
   if (input.amountMinor !== undefined && input.amountMinor !== null) {
@@ -411,15 +415,11 @@ export async function undoLastEntryBatch(
   ctx: AuthContext,
   now: Date,
 ): Promise<EntryDTO[]> {
-  const timeZone = await getHouseholdTimezone(db, ctx.householdId);
   const cutoff = new Date(now.getTime() - UNDO_WINDOW_MS);
-
-  const undoRows = await findLatestUndoableEntries(
-    db,
-    ctx.householdId,
-    ctx.memberId,
-    cutoff,
-  );
+  const [timeZone, undoRows] = await Promise.all([
+    getHouseholdTimezone(db, ctx.householdId),
+    findLatestUndoableEntries(db, ctx.householdId, ctx.memberId, cutoff),
+  ]);
   if (undoRows.length === 0) {
     throw new AppError(
       'NOTHING_TO_UNDO',
