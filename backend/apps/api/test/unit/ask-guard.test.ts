@@ -85,13 +85,21 @@ describe('Ask FAQ & security scope guard', () => {
     const createFaq = getLocalizedFaqAnswer('How do I create a record', 'en-IN');
     const alertFaq = getLocalizedFaqAnswer('How do due notifications and alerts work?', 'en-IN');
     const teFaq = getLocalizedFaqAnswer('How do I use this app?', 'te-IN');
+    const teCheck = getLocalizedFaqAnswer('చెప్పింది నీకు అర్థం అవుతుందా?', 'te-IN');
     const hiFaq = getLocalizedFaqAnswer('How do I invite family members?', 'hi-IN');
 
+    expect(
+      classifyAskSecurityAndScope({
+        question: 'చెప్పింది నీకు అర్థం అవుతుందా?',
+        householdName: 'Sharma Family',
+      }),
+    ).toBe('app_faq');
     expect(enFaq).toContain('shared voice family ledger');
     expect(createFaq).toContain('To create a record');
     expect(createFaq).not.toBe(enFaq);
     expect(alertFaq).toContain('Bell icon');
     expect(teFaq).toContain('ఇంటి మున్షీ');
+    expect(teCheck).toContain('అర్థమవుతోంది');
     expect(hiFaq).toContain('कोड');
 
     expect(getSecurityRefusalText('cross_tenant_blocked', 'te-IN')).toContain('సొంత కుటుంబ');

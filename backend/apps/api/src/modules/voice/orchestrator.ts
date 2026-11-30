@@ -36,6 +36,20 @@ import { requireDb } from '../households/service.js';
 import { synthesizeAndCacheTts } from '../tts/service.js';
 import { detectFastPathIntent } from './fast-path.js';
 
+const NOT_UNDERSTOOD_MESSAGES: Record<string, string> = {
+  'en-IN': 'Could not understand that clearly. Please try again.',
+  'hi-IN': 'स्पष्ट समझ नहीं पाया। कृपया फिर से बोलें या लिखें।',
+  'te-IN': 'మీరు చెప్పింది స్పష్టంగా అర్థం కాలేదు. దయచేసి మళ్లీ చెప్పండి.',
+  'ta-IN': 'தெளிவாகப் புரியவில்லை. தயவுசெய்து மீண்டும் சொல்லுங்கள்.',
+  'kn-IN': 'ಸ್ಪಷ್ಟವಾಗಿ ಅರ್ಥವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  'ml-IN': 'വ്യക്തമായി മനസ്സിലായില്ല. ദയവായി വീണ്ടും ശ്രമിക്കൂ.',
+  'mr-IN': 'स्पष्ट समजले नाही. कृपया पुन्हा प्रयत्न करा.',
+  'gu-IN': 'સ્પષ્ટ સમજાયું નહીં. કૃપા કરીને ફરી પ્રયાસ કરો.',
+  'pa-IN': 'ਸਾਫ਼ ਸਮਝ ਨਹੀਂ ਆਇਆ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
+  'bn-IN': 'স্পষ্ট বুঝতে পারিনি। অনুগ্রহ করে আবার চেষ্টা করুন।',
+  'or-IN': 'ସ୍ପଷ୍ଟ ଭାବେ ବୁଝିପାରିଲି ନାହିଁ। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+};
+
 export interface ProcessVoiceTurnInput {
   source: CaptureSource;
   text: string;
@@ -369,7 +383,8 @@ export async function processVoiceTurn(
     };
   }
 
-  const replyText = 'Could not understand that clearly. Please try again.';
+  const replyText =
+    NOT_UNDERSTOOD_MESSAGES[resolvedLanguage] ?? NOT_UNDERSTOOD_MESSAGES['en-IN']!;
   const tts = await synthesizeAndCacheTts(deps, {
     householdId: ctx.householdId,
     text: replyText,

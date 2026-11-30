@@ -44,6 +44,75 @@ function answerFaqSafely(params: {
   return getLocalizedFaqAnswer(params.question, params.language);
 }
 
+async function buildScopeRefusalAnswer(params: {
+  deps: AppDeps;
+  householdId: string;
+  question: string;
+  language: string;
+  todayIso: string;
+  kind: 'cross_tenant_blocked' | 'out_of_scope';
+}): Promise<AnswerDTO> {
+  let answerText = getSecurityRefusalText(params.kind, params.language);
+  if (params.kind === 'out_of_scope' && !params.deps.env.USE_FAKE_PROVIDERS) {
+    try {
+      const composed = await params.deps.llmProvider.composeAskAnswer({
+        question: params.question,
+        language: params.language,
+        todayIso: params.todayIso,
+        entries: [],
+        faqContext: APP_FAQ_CONTEXT,
+        scopeMode: 'out_of_scope_refusal',
+      });
+      if (composed.answerText.trim()) {
+        answerText = composed.answerText.trim();
+      }
+    } catch {
+      // Fall back to deterministic refusal if LLM fails
+    }
+  }
+  return buildStaticGroundedAnswer({
+    deps: params.deps,
+    householdId: params.householdId,
+    question: params.question,
+    language: params.language,
+    answerText,
+  });
+}
+
+async function buildFaqAnswer(params: {
+  deps: AppDeps;
+  householdId: string;
+  question: string;
+  language: string;
+  todayIso: string;
+}): Promise<AnswerDTO> {
+  let faqAnswer = answerFaqSafely({ question: params.question, language: params.language });
+  if (!params.deps.env.USE_FAKE_PROVIDERS) {
+    try {
+      const composedFaq = await params.deps.llmProvider.composeAskAnswer({
+        question: params.question,
+        language: params.language,
+        todayIso: params.todayIso,
+        entries: [],
+        faqContext: `${faqAnswer} Full guide: ${APP_FAQ_CONTEXT}`,
+        scopeMode: 'faq',
+      });
+      if (composedFaq.answerText.trim()) {
+        faqAnswer = composedFaq.answerText.trim();
+      }
+    } catch {
+      // Fall back to deterministic FAQ answer if LLM fails
+    }
+  }
+  return buildStaticGroundedAnswer({
+    deps: params.deps,
+    householdId: params.householdId,
+    question: params.question,
+    language: params.language,
+    answerText: faqAnswer,
+  });
+}
+
 export async function answerHouseholdQuestion(
   deps: AppDeps,
   ctx: AuthContext,
@@ -89,39 +158,23 @@ export async function answerHouseholdQuestion(
   });
 
   if (guardDecision === 'cross_tenant_blocked' || guardDecision === 'out_of_scope') {
-    return buildStaticGroundedAnswer({
+    return buildScopeRefusalAnswer({
       deps,
       householdId: ctx.householdId,
       question: input.question,
       language,
-      answerText: getSecurityRefusalText(guardDecision, language),
+      todayIso,
+      kind: guardDecision,
     });
   }
 
   if (guardDecision === 'app_faq') {
-    let faqAnswer = answerFaqSafely({ question: input.question, language });
-    if (!deps.env.USE_FAKE_PROVIDERS) {
-      try {
-        const composedFaq = await deps.llmProvider.composeAskAnswer({
-          question: input.question,
-          language,
-          todayIso,
-          entries: [],
-          faqContext: `${faqAnswer} Full guide: ${APP_FAQ_CONTEXT}`,
-        });
-        if (composedFaq.answerText.trim()) {
-          faqAnswer = composedFaq.answerText.trim();
-        }
-      } catch {
-        // Fall back to deterministic FAQ answer if LLM fails
-      }
-    }
-    return buildStaticGroundedAnswer({
+    return buildFaqAnswer({
       deps,
       householdId: ctx.householdId,
       question: input.question,
       language,
-      answerText: faqAnswer,
+      todayIso,
     });
   }
 
@@ -133,50 +186,24 @@ export async function answerHouseholdQuestion(
     languageHint: language,
   });
 
-  if (plan.queryKind === 'other_household_blocked') {
-    return buildStaticGroundedAnswer({
+  if (plan.queryKind === 'other_household_blocked' || plan.queryKind === 'out_of_scope') {
+    return buildScopeRefusalAnswer({
       deps,
       householdId: ctx.householdId,
       question: input.question,
       language,
-      answerText: getSecurityRefusalText('cross_tenant_blocked', language),
-    });
-  }
-
-  if (plan.queryKind === 'out_of_scope') {
-    return buildStaticGroundedAnswer({
-      deps,
-      householdId: ctx.householdId,
-      question: input.question,
-      language,
-      answerText: getSecurityRefusalText('out_of_scope', language),
+      todayIso,
+      kind: plan.queryKind === 'other_household_blocked' ? 'cross_tenant_blocked' : 'out_of_scope',
     });
   }
 
   if (plan.queryKind === 'app_faq') {
-    let faqAnswer = answerFaqSafely({ question: input.question, language });
-    if (!deps.env.USE_FAKE_PROVIDERS) {
-      try {
-        const composedFaq = await deps.llmProvider.composeAskAnswer({
-          question: input.question,
-          language,
-          todayIso,
-          entries: [],
-          faqContext: `${faqAnswer} Full guide: ${APP_FAQ_CONTEXT}`,
-        });
-        if (composedFaq.answerText.trim()) {
-          faqAnswer = composedFaq.answerText.trim();
-        }
-      } catch {
-        // Fall back safely
-      }
-    }
-    return buildStaticGroundedAnswer({
+    return buildFaqAnswer({
       deps,
       householdId: ctx.householdId,
       question: input.question,
       language,
-      answerText: faqAnswer,
+      todayIso,
     });
   }
 

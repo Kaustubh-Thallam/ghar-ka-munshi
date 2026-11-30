@@ -17,7 +17,7 @@ import {
 export interface BriefingService {
   getTodayBriefing(
     ctx: AuthContext,
-    opts?: { forceRegenerate?: boolean },
+    opts?: { forceRegenerate?: boolean; preferredLanguage?: string | null },
   ): Promise<BriefingDTO>;
   getAlerts(ctx: AuthContext): Promise<{ alerts: HouseholdAlertDTO[]; date: string }>;
   invalidateHousehold(householdId: string): void;
@@ -78,6 +78,7 @@ export function getBriefingService(deps: AppDeps): BriefingService {
       const gasCycleDays = hhRow?.gasCycleDays ?? 21;
       const language = resolveReplyLanguage({
         memberReplyLanguage: memberRow?.replyLanguage ?? 'auto',
+        sttLanguageCode: opts.preferredLanguage ?? null,
       });
       const localDate = getLocalTodayIso(now, timeZone);
       const cacheKey = `${ctx.householdId}:${localDate}:${language}`;

@@ -533,7 +533,13 @@ export function createFakeLlmProvider(): LlmProvider {
     },
 
     async composeAskAnswer(input: ComposeAskInput): Promise<AskComposerOutput> {
-      if (input.faqContext) {
+      if (input.scopeMode === 'out_of_scope_refusal') {
+        return {
+          answerText: getSecurityRefusalText('out_of_scope', input.language),
+          citedEntryIds: [],
+        };
+      }
+      if (input.faqContext || input.scopeMode === 'faq') {
         return {
           answerText: getLocalizedFaqAnswer(input.question, input.language),
           citedEntryIds: [],

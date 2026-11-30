@@ -12,7 +12,10 @@ export const briefingRoutes: FastifyPluginAsync<AppDeps> = async (fastify, deps)
       preHandler: [requireAuth],
     },
     async (request) => {
-      const briefing = await briefingService.getTodayBriefing(request.ctx!);
+      const lang = (request.query as { lang?: string } | undefined)?.lang ?? null;
+      const briefing = await briefingService.getTodayBriefing(request.ctx!, {
+        preferredLanguage: lang,
+      });
       return {
         data: briefing,
         meta: { requestId: request.id },
@@ -26,8 +29,10 @@ export const briefingRoutes: FastifyPluginAsync<AppDeps> = async (fastify, deps)
       preHandler: [requireAuth],
     },
     async (request) => {
+      const lang = (request.query as { lang?: string } | undefined)?.lang ?? null;
       const briefing = await briefingService.getTodayBriefing(request.ctx!, {
         forceRegenerate: true,
+        preferredLanguage: lang,
       });
       return {
         data: briefing,

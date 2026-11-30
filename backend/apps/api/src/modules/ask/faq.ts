@@ -1,5 +1,6 @@
 type FaqTopicId =
   | 'overview'
+  | 'conversational_check'
   | 'add_entry'
   | 'update_settle'
   | 'notifications_alerts'
@@ -43,6 +44,37 @@ export const APP_FAQ_CONTEXT = [
 ].join(' ');
 
 const FAQ_ENTRIES: FaqEntry[] = [
+  {
+    id: 'conversational_check',
+    patterns: [
+      /\b(do you understand|can you understand|are you understanding|can you hear|are you listening|which language do you speak|can you speak|namaste|vanakkam|namaskaram|hello|hi munshi|thank you|thanks)\b/i,
+      /(అర్థం|వినపడుతుందా|మాట్లాడుతావా|నమస్తే|సమझ|समझ|बोल सकते|புரியுதா|பேசு|ಅರ್ಥವಾಗುತ್ತದ|ಮತಾಡುತ್ತೀ|മനസ്സിലാ|समजत|સમજાય|ਸਮਝ|বুঝতে|ବୁଝି)/u,
+    ],
+    answers: {
+      'en-IN':
+        'Yes, I hear and understand you clearly! Tell me a bill, loan, gas refill, or note to record, or ask about any family record.',
+      'hi-IN':
+        'हाँ, मैं आपकी बात साफ समझ रहा हूँ! कोई बिल, उधार, गैस या घरेलू नोट बोलकर दर्ज करें, या अपने परिवार के रिकॉर्ड के बारे में पूछें।',
+      'te-IN':
+        'అవును, మీరు చెప్పేది నాకు స్పష్టంగా అర్థమవుతోంది! మీ బిల్లులు, అప్పులు, గ్యాస్ బుకింగ్ లేదా కుటుంబ ఖాతా వివరాలను చెప్పండి లేదా అడగండి.',
+      'ta-IN':
+        'ஆம், நீங்கள் சொல்வது எனக்குத் தெளிவாகப் புரிகிறது! பில், கடன், கேஸ் அல்லது குடும்பப் பதிவைச் சொல்லுங்கள் அல்லது கேளுங்கள்.',
+      'kn-IN':
+        'ಹೌದು, ನೀವು ಹೇಳುವುದು ನನಗೆ ಸ್ಪಷ್ಟವಾಗಿ ಅರ್ಥವಾಗುತ್ತಿದೆ! ಬಿಲ್, ಸಾಲ, ಗ್ಯಾಸ್ ಅಥವಾ ಕುಟುಂಬದ ದಾಖಲೆಗಳನ್ನು ಹೇಳಿ ಅಥವಾ ಕೇಳಿ.',
+      'ml-IN':
+        'അതെ, നിങ്ങൾ പറയുന്നത് എനിക്ക് വ്യക്തമായി മനസ്സിലാകുന്നുണ്ട്! ബില്ലുകൾ, കടം, ഗ്യാസ് അല്ലെങ്കിൽ കുടുംബ രേഖകൾ പറയുകയോ ചോദിക്കുകയോ ചെയ്യാം.',
+      'mr-IN':
+        'हो, तुम्ही काय म्हणताय ते मला स्पष्ट समजत आहे! बिल, उधार, गॅस किंवा घरगुती नोंद बोला किंवा काहीही विचारा.',
+      'gu-IN':
+        'હા, તમે જે કહો છો તે મને સ્પષ્ટ સમજાય છે! બિલ, ઉધાર, ગેસ કે ઘરની નોંધ બોલીને ઉમેરો અથવા પ્રશ્ન પૂછો.',
+      'pa-IN':
+        'ਹਾਂ, ਤੁਹਾਡੀ ਗੱਲ ਮੈਨੂੰ ਸਾਫ਼ ਸਮਝ ਆ ਰਹੀ ਹੈ! ਕੋਈ ਬਿੱਲ, ਉਧਾਰ, ਗੈਸ ਜਾਂ ਘਰ ਦਾ ਨੋਟ ਬੋਲ ਕੇ ਦਰਜ ਕਰੋ ਜਾਂ ਸਵਾਲ ਪੁੱਛੋ।',
+      'bn-IN':
+        'হ্যাঁ, আপনি যা বলছেন আমি স্পষ্ট বুঝতে পারছি! বিল, ধার, গ্যাস বা পারিবারিক নথি বলুন বা আপনার হিসাব সম্পর্কে জিজ্ঞাসা করুন।',
+      'or-IN':
+        'ହଁ, ଆପଣ ଯାହା କହୁଛନ୍ତି ମୁଁ ସ୍ପଷ୍ଟ ଭାବେ ବୁଝିପାରୁଛି! ବିଲ୍, ଉଧାର, ଗ୍ୟାସ୍ କିମ୍ବା ପରିବାର ଖାତା ବିଷୟରେ କୁହନ୍ତୁ କିମ୍ବା ପଚାରନ୍ତୁ।',
+    },
+  },
   {
     id: 'add_entry',
     patterns: [
@@ -358,20 +390,24 @@ const FAQ_ENTRIES: FaqEntry[] = [
 ];
 
 const APP_HELP_INTENT_RE =
-  /\b(ghar\s*ka\s*munshi|this\s+app|the\s+app|how\s+to\s+use|how\s+do\s+i|how\s+can\s+i|how\s+should\s+i|how\s+does\s+(?:this|it)\s+work|what\s+can\s+(?:you|this\s+app)\s+do|help\s+me|faq|faqs|tutorial|features|invite\s+code|family\s+code|morning\s+briefing|mark\s+paid|mark\s+settled|quick\s+settle|change\s+language|font\s+size|text\s+size|hold\s+to\s+talk|viewer\s+role|notifications?|alerts?|prior\s+reminder)\b/i;
+  /\b(ghar\s*ka\s*munshi|this\s+app|the\s+app|how\s+to\s+use|how\s+do\s+i|how\s+can\s+i|how\s+should\s+i|how\s+does\s+(?:this|it)\s+work|what\s+can\s+(?:you|this\s+app)\s+do|do\s+you\s+understand|can\s+you\s+understand|can\s+you\s+hear|can\s+you\s+speak|help\s+me|faq|faqs|tutorial|features|invite\s+code|family\s+code|morning\s+briefing|mark\s+paid|mark\s+settled|quick\s+settle|change\s+language|font\s+size|text\s+size|hold\s+to\s+talk|viewer\s+role|notifications?|alerts?|prior\s+reminder)\b/i;
 
 const QUESTION_CUE_RE =
-  /(?:\?|\b(?:how|what|can\s+i|could\s+i|does\s+(?:this|the)|where\s+(?:do|can|is|are)|explain|guide|help|tutorial|faq|faqs|tell\s+me|kaise|kya\s+hai|ela|eppadi)\b|(?:कैसे|क्या\s+है|ఎలా|ఏంటి|எப்படி|என்ன|ಹೇಗೆ|എങ്ങനെ|कसे|કેવી|ਕਿਵੇਂ|কিভাবে|କିପରି))/iu;
+  /(?:\?|\b(?:how|what|can\s+i|could\s+i|do\s+you|can\s+you|are\s+you|does\s+(?:this|the)|where\s+(?:do|can|is|are)|explain|guide|help|tutorial|faq|faqs|tell\s+me|hello|hi|namaste|vanakkam|namaskaram|thanks|thank\s+you|kaise|kya\s+hai|samajh|ela|eppadi)\b|(?:అర్థం|వినపడు|నమస్తే|కैसे|क्या\s+है|समझ|नमस्ते|ఎలా|ఏంటి|எப்படி|என்ன|புரியு|வணக்கம்|ಹೇಗೆ|ಅರ್ಥ|എങ്ങനെ|മനസ്സില|कसे|समज|સમજ|ਕਿਵੇਂ|ਸਮਝ|কিভাবে|বুঝ|କିପରି|ବୁଝ))/iu;
 
 export function isLikelyAppFaqQuestion(question: string): boolean {
   const q = question.trim();
-  if (!q || !QUESTION_CUE_RE.test(q)) {
+  if (!q) {
     return false;
   }
-  if (APP_HELP_INTENT_RE.test(q)) {
+  const specificMatched = FAQ_ENTRIES.some((entry) => entry.patterns.some((p) => p.test(q)));
+  if (specificMatched) {
     return true;
   }
-  return FAQ_ENTRIES.some((entry) => entry.patterns.some((p) => p.test(q)));
+  if (!QUESTION_CUE_RE.test(q)) {
+    return false;
+  }
+  return APP_HELP_INTENT_RE.test(q);
 }
 
 export function getLocalizedFaqAnswer(question: string, language: string): string {

@@ -71,6 +71,24 @@ describe('language domain', () => {
         transcript: 'Paid internet bill',
       }),
     ).toBe('en-IN');
+
+    expect(
+      resolveReplyLanguage({
+        memberReplyLanguage: 'auto',
+        sttLanguageCode: null,
+        llmDetectedLanguage: null,
+        transcript: 'नमस्ते, क्या आप हिंदी समझते हैं?',
+      }),
+    ).toBe('hi-IN');
+
+    expect(
+      resolveReplyLanguage({
+        memberReplyLanguage: 'auto',
+        sttLanguageCode: null,
+        llmDetectedLanguage: null,
+        transcript: 'చెప్పింది నీకు అర్థం అవుతుందా?',
+      }),
+    ).toBe('te-IN');
   });
 
   it('detects predominantly Latin transcripts and re-exports Sarvam code mapping', () => {

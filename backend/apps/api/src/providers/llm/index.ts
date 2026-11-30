@@ -33,6 +33,7 @@ export interface ComposeAskInput {
   todayIso: string;
   entries: AskRetrievedEntry[];
   faqContext?: string | null;
+  scopeMode?: 'faq' | 'out_of_scope_refusal' | null;
 }
 
 export interface LlmProvider {

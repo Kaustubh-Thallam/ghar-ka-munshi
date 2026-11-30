@@ -400,4 +400,43 @@ describe.skipIf(!HAS_DB)('Ask & Briefings pipelines (M6)', () => {
 
     await app.close();
   });
+
+  it('auto-detects Indic script language in /ask and answers conversational checks naturally in auto mode', async () => {
+    const clock: Clock = { now: () => new Date('2026-11-30T08:00:00Z') };
+    const app = await buildApp({ env: makeTestEnv(), db: dbHandle.db, clock });
+
+    const hhRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/households',
+      payload: { householdName: 'Auto Lang Home', displayName: 'Kavitha', pin: '4829', replyLanguage: 'auto' },
+    });
+    const hh = hhRes.json().data.household;
+    createdHouseholdIds.push(hh.id);
+    const cookie = cookieHeader(hhRes);
+
+    const hiAskRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ask',
+      headers: { cookie },
+      payload: { question: 'नमस्ते, क्या आप हिंदी समझते हैं?', languageHint: 'auto' },
+    });
+    expect(hiAskRes.statusCode).toBe(200);
+    expect(hiAskRes.json().data.language).toBe('hi-IN');
+    expect(hiAskRes.json().data.answerText).toContain('समझ');
+
+    const teVoiceRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/voice/turns/text',
+      headers: { cookie },
+      payload: {
+        text: 'చెప్పింది నీకు అర్థం అవుతుందా?',
+        context: { mode: 'auto', activeCaptureId: null, languageHint: 'auto' },
+      },
+    });
+    expect(teVoiceRes.statusCode).toBe(200);
+    expect(teVoiceRes.json().data.language).toBe('te-IN');
+    expect(teVoiceRes.json().data.replyText).toContain('అర్థమవుతోంది');
+
+    await app.close();
+  });
 });

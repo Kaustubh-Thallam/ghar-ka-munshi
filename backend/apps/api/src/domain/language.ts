@@ -21,6 +21,25 @@ export function isPredominantlyLatin(text: string): boolean {
   return latinCount / letters.length >= 0.7;
 }
 
+export function detectIndicScriptLanguage(text: string | null | undefined): string | null {
+  if (!text) return null;
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN';
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
+  if (/[\u0D00-\u0D7F]/.test(text)) return 'ml-IN';
+  if (/[\u0980-\u09FF]/.test(text)) return 'bn-IN';
+  if (/[\u0A80-\u0AFF]/.test(text)) return 'gu-IN';
+  if (/[\u0A00-\u0A7F]/.test(text)) return 'pa-IN';
+  if (/[\u0B00-\u0B7F]/.test(text)) return 'or-IN';
+  if (/[\u0900-\u097F]/.test(text)) {
+    if (/(आहे|आहेत|नाही|माझ्या|तुमच्या|कुटुंब|खातेवही|उद्या|आजचा)/.test(text)) {
+      return 'mr-IN';
+    }
+    return 'hi-IN';
+  }
+  return null;
+}
+
 export function resolveReplyLanguage(input: {
   memberReplyLanguage: string;
   sttLanguageCode?: string | null;
@@ -45,7 +64,7 @@ export function resolveReplyLanguage(input: {
   );
 
   if (sttUnusable || romanizedIndic) {
-    return llm ?? 'en-IN';
+    return llm ?? detectIndicScriptLanguage(input.transcript) ?? 'en-IN';
   }
 
   return stt;

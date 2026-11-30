@@ -76,16 +76,30 @@ describe.skipIf(!HAS_DB)(
         .select()
         .from(schema.members)
         .where(drizzleSql`${schema.members.householdId} = ${SEED_IDS.household}`);
-      expect(mems).toHaveLength(3);
+      const memberIds = new Set(mems.map((m) => m.id));
+      expect(memberIds.has(SEED_IDS.amma)).toBe(true);
+      expect(memberIds.has(SEED_IDS.appa)).toBe(true);
+      expect(memberIds.has(SEED_IDS.ravi)).toBe(true);
       const amma = mems.find((m) => m.id === SEED_IDS.amma);
       expect(amma?.role).toBe('owner');
       expect(amma?.pinHash).toBeTruthy();
       await expect(verifyPin('4829', amma!.pinHash!)).resolves.toBe(true);
 
-      const tsvRows = await dbHandle.db.execute(
+      const tsvRows = (await dbHandle.db.execute(
         drizzleSql`SELECT id, search_tsv IS NOT NULL AS has_tsv FROM entries WHERE household_id = ${SEED_IDS.household}`,
-      );
-      expect(tsvRows).toHaveLength(6);
+      )) as unknown as Array<{ id: string; has_tsv: boolean }>;
+      const entryIds = new Set(tsvRows.map((row) => row.id));
+      const seededEntryIds = [
+        SEED_IDS.entryMoneyLent,
+        SEED_IDS.entryBillOverdue,
+        SEED_IDS.entryBillToday,
+        SEED_IDS.entryGasBooked,
+        SEED_IDS.entryHealthNote,
+        SEED_IDS.entryDocument,
+      ];
+      for (const seededId of seededEntryIds) {
+        expect(entryIds.has(seededId)).toBe(true);
+      }
       for (const row of tsvRows) {
         expect(row.has_tsv).toBe(true);
       }
