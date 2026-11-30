@@ -1,5 +1,5 @@
 import { toSarvamLangCode } from '@gkm/shared';
-import type { Env } from '../../config/env.js';
+import type { ServerEnv } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import type { TtsProvider, TtsSynthesizeInput, TtsSynthesizeResult } from './index.js';
 
@@ -10,12 +10,8 @@ interface SarvamTtsResponse {
   audios?: unknown;
 }
 
-export function createSarvamTtsProvider(env: Env): TtsProvider {
+export function createSarvamTtsProvider(env: ServerEnv): TtsProvider {
   const apiKey = env.SARVAM_API_KEY;
-  if (!apiKey) {
-    throw new AppError('TTS_UNAVAILABLE', 'Sarvam API key is not configured');
-  }
-
   const model = env.SARVAM_TTS_MODEL;
   const speaker = env.SARVAM_TTS_SPEAKER;
 
@@ -23,6 +19,9 @@ export function createSarvamTtsProvider(env: Env): TtsProvider {
     model,
     speaker,
     async synthesize(input: TtsSynthesizeInput): Promise<TtsSynthesizeResult> {
+      if (!apiKey) {
+        throw new AppError('TTS_UNAVAILABLE', 'Sarvam API key not set (SARVAM_API_KEY)');
+      }
       const text = input.text.trim().slice(0, MAX_TTS_TEXT_LENGTH);
       if (text.length === 0) {
         throw new AppError('VALIDATION_ERROR', 'TTS text cannot be empty');

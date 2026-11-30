@@ -1,5 +1,5 @@
 import { fromSarvamLangCode } from '@gkm/shared';
-import type { Env } from '../../config/env.js';
+import type { ServerEnv } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import type { SttProvider, SttTranscribeInput, SttTranscribeResult } from './index.js';
 
@@ -10,14 +10,17 @@ interface SarvamSttResponse {
   language_code?: unknown;
 }
 
-export function createSarvamSttProvider(env: Env): SttProvider {
+export function createSarvamSttProvider(env: ServerEnv): SttProvider {
   const apiKey = env.SARVAM_API_KEY;
-  if (!apiKey) {
-    throw new AppError('STT_UNAVAILABLE', 'Sarvam API key is not configured');
-  }
 
   return {
     async transcribe(input: SttTranscribeInput): Promise<SttTranscribeResult> {
+      if (!apiKey) {
+        throw new AppError(
+          'STT_UNAVAILABLE',
+          'Sarvam API key not set (SARVAM_API_KEY). Add it to .env or type instead.',
+        );
+      }
       const form = new FormData();
       const baseMime = (input.mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
       const blob = new Blob([new Uint8Array(input.buffer)], {

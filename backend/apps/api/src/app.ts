@@ -17,7 +17,7 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import { v7 as uuidv7 } from 'uuid';
-import { parseEnv, type Env } from './config/env.js';
+import { parseEnv, type ServerEnv } from './config/env.js';
 import type { DbClient } from './db/client.js';
 import type { AppDeps } from './lib/app-deps.js';
 import { systemClock, type Clock } from './lib/clock.js';
@@ -45,7 +45,7 @@ import { createErrorHandler, sendNotFoundError } from './plugins/error-handler.j
 export type { AppDeps } from './lib/app-deps.js';
 
 export interface BuildAppOptions {
-  env?: Env;
+  env?: ServerEnv;
   db?: DbClient | null;
   events?: AppEventBus;
   clock?: Clock;
@@ -65,8 +65,9 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   const clock = opts.clock ?? systemClock;
   const isProduction = env.NODE_ENV === 'production';
   const webOrigin = new URL(env.WEB_ORIGIN).origin;
-  const publicApiOrigin = new URL(env.PUBLIC_API_URL).origin;
-  const crossSiteCookies = isProduction && webOrigin !== publicApiOrigin;
+  const publicApiUrl = new URL(env.PUBLIC_API_URL);
+  const crossSiteCookies = isProduction && webOrigin !== publicApiUrl.origin;
+  const secureCookies = (isProduction && publicApiUrl.protocol === 'https:') || crossSiteCookies;
 
   const defaultLogger: FastifyServerOptions['logger'] =
     env.NODE_ENV === 'test'
@@ -158,6 +159,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
     jwtSecret: env.JWT_SECRET,
     isProduction,
     crossSiteCookies,
+    secureCookies,
     ...(verifyActiveMember ? { verifyActiveMember } : {}),
   });
 

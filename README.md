@@ -57,6 +57,7 @@ flowchart LR
 │   ├── packages/shared/    # Shared DTOs, Zod schemas, enums, 23-language metadata
 │   └── render.yaml         # Render web service blueprint
 ├── .env.example            # Environment variable template
+├── docker-compose.yml      # One-command full-stack container setup (port 3000)
 └── README.md
 ```
 
@@ -64,7 +65,19 @@ flowchart LR
 
 ## Getting Started
 
-### Prerequisites
+### Option 1: Docker Compose (One Command, Zero Keys Required)
+
+```bash
+docker compose up --build
+```
+
+- Opens the full web app + API on **`http://localhost:3000`**.
+- Automatically boots PostgreSQL 16, applies SQL migrations, and seeds the sample household (`GHAR26`, owner `Amma`, PIN `4829`).
+- **No `.env` file or secret keys required to start** — browsing the ledger, adding/editing/settling items, and viewing briefings all work immediately; voice transcription and AI Q&A clearly prompt if `SARVAM_API_KEY` or `GROQ_API_KEY` are not set.
+
+### Option 2: Local Development Setup
+
+#### Prerequisites
 
 - **Node.js** `22.x` (`>=22.0.0 <25.0.0`)
 - **pnpm** `11.x` (`corepack enable`)

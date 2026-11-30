@@ -1,4 +1,4 @@
-import type { Env } from '../../config/env.js';
+import type { ServerEnv } from '../../config/env.js';
 import { createFakeSttProvider } from './fake.js';
 import { createSarvamSttProvider } from './sarvam.js';
 
@@ -18,7 +18,7 @@ export interface SttProvider {
   transcribe(input: SttTranscribeInput): Promise<SttTranscribeResult>;
 }
 
-export function createSttProvider(env: Env): SttProvider {
+export function createSttProvider(env: ServerEnv): SttProvider {
   if (env.USE_FAKE_PROVIDERS) {
     return createFakeSttProvider();
   }

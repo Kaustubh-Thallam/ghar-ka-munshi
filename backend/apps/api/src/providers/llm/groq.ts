@@ -11,7 +11,7 @@ import {
 } from '@gkm/shared';
 import OpenAI from 'openai';
 import type { z } from 'zod';
-import type { Env } from '../../config/env.js';
+import type { ServerEnv } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import type {
   ComposeAskInput,
@@ -175,17 +175,15 @@ const ASK_COMPOSER_JSON_SCHEMA: Record<string, unknown> = {
   },
 };
 
-export function createGroqLlmProvider(env: Env): LlmProvider {
+export function createGroqLlmProvider(env: ServerEnv): LlmProvider {
   const apiKey = env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new AppError('LLM_UNAVAILABLE', 'Groq API key is not configured');
-  }
-
-  const client = new OpenAI({
-    apiKey,
-    baseURL: GROQ_BASE_URL,
-    timeout: LLM_TIMEOUT_MS,
-  });
+  const client = apiKey
+    ? new OpenAI({
+        apiKey,
+        baseURL: GROQ_BASE_URL,
+        timeout: LLM_TIMEOUT_MS,
+      })
+    : null;
 
   async function runStructured<T>(params: {
     schemaName: string;
@@ -194,6 +192,12 @@ export function createGroqLlmProvider(env: Env): LlmProvider {
     systemPrompt: string;
     userPrompt: string;
   }): Promise<T> {
+    if (!client) {
+      throw new AppError(
+        'LLM_UNAVAILABLE',
+        'Groq API key not set (GROQ_API_KEY). Add it to .env to enable AI features.',
+      );
+    }
     const primaryModel = env.GROQ_LLM_MODEL;
 
     try {

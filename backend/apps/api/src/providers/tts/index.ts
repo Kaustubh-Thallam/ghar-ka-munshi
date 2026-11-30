@@ -1,4 +1,4 @@
-import type { Env } from '../../config/env.js';
+import type { ServerEnv } from '../../config/env.js';
 import { createFakeTtsProvider } from './fake.js';
 import { createSarvamTtsProvider } from './sarvam.js';
 
@@ -20,7 +20,7 @@ export interface TtsProvider {
   synthesize(input: TtsSynthesizeInput): Promise<TtsSynthesizeResult>;
 }
 
-export function createTtsProvider(env: Env): TtsProvider {
+export function createTtsProvider(env: ServerEnv): TtsProvider {
   if (env.USE_FAKE_PROVIDERS) {
     return createFakeTtsProvider(env);
   }

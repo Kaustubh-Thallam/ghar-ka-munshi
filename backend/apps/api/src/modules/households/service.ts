@@ -26,7 +26,11 @@ export interface PgErrorInfo {
 
 export function requireDb(db: DbClient | null): DbClient {
   if (!db) {
-    throw new AppError('INTERNAL', 'Database not configured');
+    throw new AppError(
+      'INTERNAL',
+      'Database not configured. Start PostgreSQL (docker compose up) or set DATABASE_URL.',
+      { statusCode: 503 },
+    );
   }
   return db;
 }

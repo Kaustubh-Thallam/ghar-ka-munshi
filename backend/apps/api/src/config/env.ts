@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
 const emptyToUndefined = (value: unknown): unknown =>
@@ -15,8 +16,7 @@ const isValidTimeZone = (tz: string): boolean => {
   }
 };
 
-export const EnvSchema = z
-  .object({
+const EnvObjectSchema = z.object({
     NODE_ENV: z.enum(['development', 'test', 'production']),
     PORT: z.preprocess(
       emptyToUndefined,
@@ -90,28 +90,78 @@ export const EnvSchema = z
         .default('false')
         .transform((value) => value === 'true'),
     ),
-  })
-  .superRefine((data, ctx) => {
-    if (!data.USE_FAKE_PROVIDERS) {
-      if (!data.SARVAM_API_KEY) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['SARVAM_API_KEY'],
-          message: 'SARVAM_API_KEY is required when USE_FAKE_PROVIDERS is false',
-        });
-      }
-      if (!data.GROQ_API_KEY) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['GROQ_API_KEY'],
-          message: 'GROQ_API_KEY is required when USE_FAKE_PROVIDERS is false',
-        });
-      }
+});
+
+export const EnvSchema = EnvObjectSchema.superRefine((data, ctx) => {
+  if (!data.USE_FAKE_PROVIDERS) {
+    if (!data.SARVAM_API_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['SARVAM_API_KEY'],
+        message: 'SARVAM_API_KEY is required when USE_FAKE_PROVIDERS is false',
+      });
     }
-  });
+    if (!data.GROQ_API_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['GROQ_API_KEY'],
+        message: 'GROQ_API_KEY is required when USE_FAKE_PROVIDERS is false',
+      });
+    }
+  }
+});
+
+const ServerEnvSchema = EnvObjectSchema.extend({
+  NODE_ENV: z.preprocess(
+    emptyToUndefined,
+    z.enum(['development', 'test', 'production']).default('development'),
+  ),
+  PUBLIC_API_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
+  WEB_ORIGIN: z.preprocess(emptyToUndefined, z.string().url().optional()),
+  DATABASE_URL: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .min(1)
+      .refine(isPostgresUrl, 'Must be a PostgreSQL connection URL')
+      .optional(),
+  ),
+  JWT_SECRET: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .refine((v) => v.trim().length >= 64, 'JWT_SECRET must be at least 64 characters')
+      .optional(),
+  ),
+  TTS_URL_SIGNING_SECRET: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .refine(
+        (v) => v.trim().length >= 32,
+        'TTS_URL_SIGNING_SECRET must be at least 32 characters',
+      )
+      .optional(),
+  ),
+});
 
 export type Env = z.infer<typeof EnvSchema>;
+export type ServerEnv = Omit<Env, 'DATABASE_URL'> & { DATABASE_URL?: string };
 
 export function parseEnv(raw: NodeJS.ProcessEnv = process.env): Env {
   return EnvSchema.parse(raw);
+}
+
+/** Parses process env with safe defaults so the server boots without .env or AI keys. */
+export function parseServerEnv(raw: NodeJS.ProcessEnv = process.env): ServerEnv {
+  const parsed = ServerEnvSchema.parse(raw);
+  const defaultOrigin = `http://localhost:${parsed.PORT}`;
+  return {
+    ...parsed,
+    PUBLIC_API_URL: parsed.PUBLIC_API_URL ?? defaultOrigin,
+    WEB_ORIGIN: parsed.WEB_ORIGIN ?? defaultOrigin,
+    JWT_SECRET: parsed.JWT_SECRET ?? randomBytes(48).toString('hex'),
+    TTS_URL_SIGNING_SECRET:
+      parsed.TTS_URL_SIGNING_SECRET ?? randomBytes(24).toString('hex'),
+  };
 }

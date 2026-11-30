@@ -4,7 +4,7 @@ import type {
   LlmTurnOutput,
   QueryPlan,
 } from '@gkm/shared';
-import type { Env } from '../../config/env.js';
+import type { ServerEnv } from '../../config/env.js';
 import type { AskRetrievedEntry } from '../../domain/guardrails.js';
 import { createFakeLlmProvider } from './fake.js';
 import { createGroqLlmProvider } from './groq.js';
@@ -38,7 +38,7 @@ export interface LlmProvider {
   composeAskAnswer(input: ComposeAskInput): Promise<AskComposerOutput>;
 }
 
-export function createLlmProvider(env: Env): LlmProvider {
+export function createLlmProvider(env: ServerEnv): LlmProvider {
   if (env.USE_FAKE_PROVIDERS) {
     return createFakeLlmProvider();
   }

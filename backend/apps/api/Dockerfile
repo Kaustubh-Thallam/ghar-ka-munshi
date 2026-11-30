@@ -9,7 +9,7 @@ WORKDIR /app
 # Build frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml* frontend/pnpm-workspace.yaml frontend/tsconfig.json frontend/tsconfig.node.json ./frontend/
 RUN cd frontend && pnpm install --frozen-lockfile
-COPY frontend/index.html frontend/postcss.config.js frontend/tailwind.config.ts frontend/vite.config.ts frontend/vite-env.d.ts ./frontend/
+COPY frontend/index.html frontend/node.d.ts frontend/postcss.config.js frontend/tailwind.config.ts frontend/vite.config.ts frontend/vite-env.d.ts ./frontend/
 COPY frontend/public ./frontend/public
 COPY frontend/src ./frontend/src
 RUN cd frontend && pnpm build
@@ -34,6 +34,7 @@ COPY --from=builder --chown=node:node /app/backend/packages/shared/dist ./backen
 COPY --from=builder --chown=node:node /app/backend/packages/shared/node_modules ./backend/packages/shared/node_modules
 COPY --from=builder --chown=node:node /app/backend/apps/api/package.json ./backend/apps/api/
 COPY --from=builder --chown=node:node /app/backend/apps/api/dist ./backend/apps/api/dist
+COPY --from=builder --chown=node:node /app/backend/apps/api/src/db/migrations ./backend/apps/api/src/db/migrations
 COPY --from=builder --chown=node:node /app/backend/apps/api/node_modules ./backend/apps/api/node_modules
 COPY --from=builder --chown=node:node /app/frontend/dist ./frontend/dist
 USER node

@@ -35,6 +35,7 @@ export interface AuthPluginOptions {
   jwtSecret: string;
   isProduction: boolean;
   crossSiteCookies?: boolean;
+  secureCookies?: boolean;
   verifyActiveMember?: ActiveMemberVerifier;
 }
 
@@ -94,7 +95,7 @@ export async function verifySessionToken(
 export function setSessionCookie(
   reply: FastifyReply,
   token: string,
-  isProduction: boolean,
+  secureCookies: boolean,
   crossSiteCookies = false,
 ): void {
   reply.setCookie(SESSION_COOKIE_NAME, token, {
@@ -102,20 +103,20 @@ export function setSessionCookie(
     sameSite: crossSiteCookies ? 'none' : 'lax',
     path: SESSION_COOKIE_PATH,
     maxAge: SESSION_MAX_AGE_SECONDS,
-    secure: isProduction || crossSiteCookies,
+    secure: secureCookies || crossSiteCookies,
   });
 }
 
 export function clearSessionCookie(
   reply: FastifyReply,
-  isProduction: boolean,
+  secureCookies: boolean,
   crossSiteCookies = false,
 ): void {
   reply.clearCookie(SESSION_COOKIE_NAME, {
     httpOnly: true,
     sameSite: crossSiteCookies ? 'none' : 'lax',
     path: SESSION_COOKIE_PATH,
-    secure: isProduction || crossSiteCookies,
+    secure: secureCookies || crossSiteCookies,
   });
 }
 
@@ -210,15 +211,16 @@ export const authPlugin: FastifyPluginAsync<AuthPluginOptions> = async (
     opts.verifyActiveMember ?? (async () => null);
 
   const crossSiteCookies = Boolean(opts.crossSiteCookies);
+  const secureCookies = opts.secureCookies ?? (opts.isProduction || crossSiteCookies);
 
   fastify.decorateRequest('ctx', null);
   fastify.decorate('auth', {
     signToken: (ctx: AuthContext) => signSessionToken(opts.jwtSecret, ctx),
     verifyToken: (token: string) => verifySessionToken(opts.jwtSecret, token),
     setSessionCookie: (reply: FastifyReply, token: string) =>
-      setSessionCookie(reply, token, opts.isProduction, crossSiteCookies),
+      setSessionCookie(reply, token, secureCookies, crossSiteCookies),
     clearSessionCookie: (reply: FastifyReply) =>
-      clearSessionCookie(reply, opts.isProduction, crossSiteCookies),
+      clearSessionCookie(reply, secureCookies, crossSiteCookies),
     verifyActiveMember,
   });
 };

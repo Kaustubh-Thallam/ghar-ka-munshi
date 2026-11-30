@@ -1,4 +1,4 @@
-import type { Env } from '../../config/env.js';
+import type { ServerEnv } from '../../config/env.js';
 import type { TtsProvider, TtsSynthesizeInput, TtsSynthesizeResult } from './index.js';
 
 /** Builds a valid 44-byte RIFF/WAVE PCM header plus minimal silence frames. */
@@ -27,7 +27,7 @@ export function buildMinimalWavBuffer(sampleRate = 22050, numSamples = 256): Buf
 
 const FAKE_WAV_BYTES = buildMinimalWavBuffer();
 
-export function createFakeTtsProvider(env: Env): TtsProvider {
+export function createFakeTtsProvider(env: ServerEnv): TtsProvider {
   return {
     model: env.SARVAM_TTS_MODEL,
     speaker: env.SARVAM_TTS_SPEAKER,

@@ -1,0 +1,16 @@
+# Dependencies & build output (rebuilt inside Docker)
+**/node_modules
+**/dist
+.git
+.gitignore
+*.tsbuildinfo
+
+# Local secrets & drafts
+.env
+.env.*
+!.env.example
+01-project-context.md
+02-frontend-build-plan.md
+03-backend-build-plan.md
+*.zip
+*.log
