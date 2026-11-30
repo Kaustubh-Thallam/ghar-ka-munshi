@@ -677,22 +677,25 @@ export const endpoints = {
     }>("/ask", payload, { timeoutMs: 25000 });
     return {
       answerText: res.answerText,
+      language: res.language,
       citedEntries: res.citedEntries.map(mapEntry),
       tts: mapTts(res.tts),
     };
   },
 
-  getBriefing: async (): Promise<BriefingSummary> => {
+  getBriefing: async (lang?: string): Promise<BriefingSummary> => {
+    const query = lang && lang !== "auto" ? `?lang=${encodeURIComponent(lang)}` : "";
     const [brief, stats] = await Promise.all([
-      apiClient.get<BackendBriefingDTO>("/briefings/today"),
+      apiClient.get<BackendBriefingDTO>(`/briefings/today${query}`),
       endpoints.getEntriesSummary(),
     ]);
     return mapBriefing(brief, stats);
   },
 
-  generateBriefing: async (): Promise<BriefingSummary> => {
+  generateBriefing: async (lang?: string): Promise<BriefingSummary> => {
+    const query = lang && lang !== "auto" ? `?lang=${encodeURIComponent(lang)}` : "";
     const [brief, stats] = await Promise.all([
-      apiClient.post<BackendBriefingDTO>("/briefings/today/generate"),
+      apiClient.post<BackendBriefingDTO>(`/briefings/today/generate${query}`),
       endpoints.getEntriesSummary(),
     ]);
     return mapBriefing(brief, stats);

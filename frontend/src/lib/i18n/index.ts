@@ -22,6 +22,20 @@ export type Translator = (
   vars?: Record<string, string | number>,
 ) => string;
 
+export function isSupportedUiLanguage(lang: string | null | undefined): lang is string {
+  return Boolean(lang && lang in BUNDLES);
+}
+
+export function syncAutoUiLanguage(detectedLang: string | null | undefined): boolean {
+  if (!isSupportedUiLanguage(detectedLang)) return false;
+  const { replyLanguage, uiLanguage, setUiLanguage } = usePrefsStore.getState();
+  if (replyLanguage !== "auto" || uiLanguage === detectedLang) {
+    return false;
+  }
+  setUiLanguage(detectedLang);
+  return true;
+}
+
 export function resolveUiLanguage(uiLanguage: string, replyLanguage: string): string {
   if (uiLanguage && uiLanguage in BUNDLES) {
     return uiLanguage;

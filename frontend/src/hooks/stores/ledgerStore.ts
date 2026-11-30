@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { format } from "date-fns";
 import { endpoints } from "@/api/endpoints";
+import { usePrefsStore } from "@/hooks/stores/prefsStore";
+import { syncAutoUiLanguage } from "@/lib/i18n";
 import type {
   AskMessage,
   BriefingSummary,
@@ -73,8 +75,16 @@ interface LedgerState {
   regenerateBriefing: () => Promise<BriefingSummary>;
 }
 
+function getBriefingLangOverride(): string | undefined {
+  const { replyLanguage, uiLanguage } = usePrefsStore.getState();
+  return replyLanguage === "auto" ? uiLanguage : undefined;
+}
+
 function syncBriefingBackground(set: (partial: Partial<LedgerState>) => void) {
-  void Promise.allSettled([endpoints.getBriefing(), endpoints.getAlerts()]).then(
+  void Promise.allSettled([
+    endpoints.getBriefing(getBriefingLangOverride()),
+    endpoints.getAlerts(),
+  ]).then(
     ([briefingRes, alertsRes]) => {
       const patch: Partial<LedgerState> = {};
       if (briefingRes.status === "fulfilled") {
@@ -109,7 +119,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     set({ isLoading: true });
     inflightRefresh = Promise.all([
       endpoints.getEntriesPage({ limit: DEFAULT_PAGE_SIZE }),
-      endpoints.getBriefing(),
+      endpoints.getBriefing(getBriefingLangOverride()),
       endpoints.getAlerts().catch(() => ({ date: "", alerts: [] as HouseholdAlert[] })),
     ])
       .then(([page, briefing, alertsRes]) => {
@@ -291,6 +301,9 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       question,
       ...(languageHint ? { languageHint } : {}),
     });
+    if (syncAutoUiLanguage(res.language)) {
+      syncBriefingBackground(set);
+    }
     const msg: AskMessage = {
       id: `ask-${Date.now()}`,
       question,
@@ -312,7 +325,7 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   },
 
   regenerateBriefing: async () => {
-    const updated = await endpoints.generateBriefing();
+    const updated = await endpoints.generateBriefing(getBriefingLangOverride());
     set({ briefing: updated });
     return updated;
   },

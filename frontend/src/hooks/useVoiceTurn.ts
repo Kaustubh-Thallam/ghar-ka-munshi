@@ -6,6 +6,7 @@ import { usePrefsStore } from "./stores/prefsStore";
 import { useVoiceStore } from "./stores/voiceStore";
 import { useAudioPlayer } from "./useAudioPlayer";
 import { getFileExtension } from "@/lib/mime";
+import { syncAutoUiLanguage } from "@/lib/i18n";
 import { toast } from "@/components/ui/Toast";
 import type { VoiceTurnResult } from "@/types/domain";
 
@@ -33,6 +34,10 @@ export function useVoiceTurn() {
 
   const handleTurnResult = useCallback(
     async (result: VoiceTurnResult, fallbackTranscript = "") => {
+      if (result.detectedLanguage && syncAutoUiLanguage(result.detectedLanguage)) {
+        void useLedgerStore.getState().regenerateBriefing().catch(() => {});
+      }
+
       if (result.kind === "capture_created" || result.kind === "capture_updated") {
         setReviewData({
           captureId: result.captureId || "",
