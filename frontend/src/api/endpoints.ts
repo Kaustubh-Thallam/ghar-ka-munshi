@@ -56,6 +56,20 @@ interface BackendEntryDTO {
   createdAt: string;
 }
 
+interface BackendCaptureTargetPreviewDTO {
+  entryId: string;
+  title: string;
+  type: EntryType;
+  status: string;
+  contactName: string | null;
+  amountMinor: number | null;
+  outstandingMinor: number | null;
+  entryDate: string | null;
+  dueDate: string | null;
+  nextStatus: string;
+  nextOutstandingMinor: number | null;
+}
+
 interface BackendCaptureItemDTO {
   id: string;
   position: number;
@@ -71,6 +85,7 @@ interface BackendCaptureItemDTO {
   notes: string | null;
   missingFields: string[];
   requiresLargeAmountAck: boolean;
+  targetEntry?: BackendCaptureTargetPreviewDTO | null;
 }
 
 interface BackendCaptureDTO {
@@ -216,6 +231,7 @@ function mapCaptureItem(dto: BackendCaptureItemDTO): DraftItem {
     included: dto.included,
     needsLargeAmountAck: dto.requiresLargeAmountAck,
     missingFields: dto.missingFields,
+    ...(dto.targetEntry ? { targetEntry: dto.targetEntry } : {}),
   };
 }
 
@@ -492,6 +508,7 @@ export const endpoints = {
         eventDate: item.type === "bill_due" ? null : item.entryDate || null,
         dueDate: item.type === "bill_due" ? item.dueDate || item.entryDate || null : null,
         notes: item.description ?? null,
+        targetEntryId: item.targetEntry ? item.targetEntry.entryId : null,
       })),
     });
     return {

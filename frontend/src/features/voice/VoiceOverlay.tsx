@@ -390,7 +390,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                   >
                     {busyAction === "saving"
                       ? "Saving..."
-                      : `Save (${draftItems.filter((d) => d.included).length})`}
+                      : `${draftItems.some((d) => d.included && d.targetEntry) ? "Update & Save" : "Save"} (${draftItems.filter((d) => d.included).length})`}
                   </Button>
                 </div>
               </div>

@@ -22,6 +22,7 @@ export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheet
   const [counterparty, setCounterparty] = useState("");
   const [date, setDate] = useState("");
   const [description, setDescription] = useState("");
+  const [updateMatchedRecord, setUpdateMatchedRecord] = useState(true);
 
   useEffect(() => {
     if (!item) return;
@@ -31,6 +32,7 @@ export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheet
     setCounterparty(item.counterparty || "");
     setDate(item.dueDate || item.entryDate);
     setDescription(item.description || "");
+    setUpdateMatchedRecord(Boolean(item.targetEntry));
   }, [item]);
 
   if (!item) return null;
@@ -44,6 +46,17 @@ export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheet
       amountRupees.trim() !== "" && Number.isFinite(numeric) ? Math.round(numeric * 100) : null;
     const trimmedDate = date || item.entryDate;
 
+    let nextTarget = item.targetEntry ? { ...item.targetEntry } : null;
+    if (!updateMatchedRecord) {
+      nextTarget = null;
+    } else if (nextTarget && (nextTarget.type === "money_lent" || nextTarget.type === "money_borrowed")) {
+      const current = nextTarget.outstandingMinor ?? nextTarget.amountMinor ?? 0;
+      const deduction = amountMinor && amountMinor > 0 ? amountMinor : current;
+      const rem = Math.max(0, current - deduction);
+      nextTarget.nextOutstandingMinor = rem;
+      nextTarget.nextStatus = rem === 0 ? "settled" : "partial";
+    }
+
     onSave(item.id, {
       type,
       title: title.trim() || item.title,
@@ -53,6 +66,7 @@ export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheet
       entryDate: trimmedDate,
       dueDate: isDueType ? trimmedDate : undefined,
       missingFields: [],
+      targetEntry: nextTarget,
     });
     onClose();
   };
@@ -115,6 +129,20 @@ export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheet
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
+
+        {item.targetEntry && (
+          <label className="flex items-start gap-2.5 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-deep-brown-800 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={updateMatchedRecord}
+              onChange={(e) => setUpdateMatchedRecord(e.target.checked)}
+              className="mt-0.5 rounded border-amber-400 text-forest-green-900 focus:ring-forest-green-900"
+            />
+            <span>
+              Update existing record <strong>&ldquo;{item.targetEntry.title}&rdquo;</strong> (uncheck to save as a separate new record instead)
+            </span>
+          </label>
+        )}
 
         <div className="flex items-center gap-2.5 pt-2">
           <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>

@@ -59,6 +59,20 @@ export interface HouseholdEntry {
   createdAt: string;
 }
 
+export interface DraftTargetPreview {
+  entryId: string;
+  title: string;
+  type: EntryType;
+  status: string;
+  contactName?: string | null;
+  amountMinor?: number | null;
+  outstandingMinor?: number | null;
+  entryDate?: string | null;
+  dueDate?: string | null;
+  nextStatus: string;
+  nextOutstandingMinor?: number | null;
+}
+
 export interface DraftItem {
   id: string;
   type: EntryType;
@@ -71,6 +85,7 @@ export interface DraftItem {
   included: boolean;
   needsLargeAmountAck?: boolean;
   missingFields?: string[];
+  targetEntry?: DraftTargetPreview | null;
 }
 
 export interface TtsAsset {

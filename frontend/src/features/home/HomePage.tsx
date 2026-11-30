@@ -7,6 +7,11 @@ import { CategoryIcon } from "@/components/common/CategoryIcon";
 import { DateLabel } from "@/components/common/DateLabel";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { Money } from "@/components/common/Money";
+import {
+  QuickSettleButton,
+  canMutateEntry,
+  useQuickSettle,
+} from "@/components/common/QuickSettleButton";
 import { Card } from "@/components/ui/Card";
 import { toast } from "@/components/ui/Toast";
 import { useAuthStore } from "@/hooks/stores/authStore";
@@ -30,6 +35,7 @@ export function HomePage() {
 
   const [typeInsteadOpen, setTypeInsteadOpen] = useState(false);
   const [generatingBriefing, setGeneratingBriefing] = useState(false);
+  const { settlingId, settleEntry } = useQuickSettle();
   const canWrite = member?.role !== "viewer";
 
   useEffect(() => {
@@ -175,7 +181,15 @@ export function HomePage() {
                   )}
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <AuthorChip name={entry.addedByName} />
-                    <DateLabel date={entry.dueDate || entry.entryDate} />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <QuickSettleButton
+                        entry={entry}
+                        canMutate={canMutateEntry(member, entry)}
+                        loading={settlingId === entry.id}
+                        onSettle={(target) => void settleEntry(target)}
+                      />
+                      <DateLabel date={entry.dueDate || entry.entryDate} />
+                    </div>
                   </div>
                 </div>
               </div>

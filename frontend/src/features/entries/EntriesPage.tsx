@@ -18,6 +18,11 @@ import { DateLabel } from "@/components/common/DateLabel";
 import { EmptyState } from "@/components/common/EmptyState";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { Money } from "@/components/common/Money";
+import {
+  QuickSettleButton,
+  canMutateEntry,
+  useQuickSettle,
+} from "@/components/common/QuickSettleButton";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -48,13 +53,8 @@ export function EntriesPage() {
 
   const { member } = useAuthStore();
   const canWrite = member?.role !== "viewer";
-  const canMutate = (entry: HouseholdEntry) =>
-    Boolean(
-      member &&
-        (member.role === "owner" ||
-          member.role === "admin" ||
-          (member.role !== "viewer" && entry.addedById === member.id)),
-    );
+  const canMutate = (entry: HouseholdEntry) => canMutateEntry(member, entry);
+  const { settlingId, settleEntry } = useQuickSettle();
 
   const {
     entries,
@@ -390,10 +390,18 @@ export function EntriesPage() {
 
                           <div className="mt-2.5 flex items-center justify-between gap-2">
                             <AuthorChip name={entry.addedByName} />
-                            <DateLabel
-                              date={entry.dueDate || entry.entryDate}
-                              prefix={entry.dueDate ? "Due:" : undefined}
-                            />
+                            <div className="flex items-center gap-2 shrink-0">
+                              <QuickSettleButton
+                                entry={entry}
+                                canMutate={canMutate(entry)}
+                                loading={settlingId === entry.id}
+                                onSettle={(target) => void settleEntry(target)}
+                              />
+                              <DateLabel
+                                date={entry.dueDate || entry.entryDate}
+                                prefix={entry.dueDate ? "Due:" : undefined}
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>
