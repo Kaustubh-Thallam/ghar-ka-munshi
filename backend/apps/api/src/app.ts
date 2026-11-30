@@ -99,6 +99,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   await app.register(fastifyCors, {
     origin: webOrigin,
     credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language', 'X-Client-Timezone'],
     exposedHeaders: ['Retry-After'],
   });

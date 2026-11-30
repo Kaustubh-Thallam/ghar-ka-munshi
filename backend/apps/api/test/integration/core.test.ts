@@ -470,6 +470,18 @@ describe('Fastify core shell, plugins, health & auth', () => {
       'http://localhost:5173',
     );
     expect(preflight.headers['access-control-allow-credentials']).toBe('true');
+
+    const patchPreflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/auth/me',
+      headers: {
+        origin: 'http://localhost:5173',
+        'access-control-request-method': 'PATCH',
+      },
+    });
+    expect(patchPreflight.statusCode).toBe(204);
+    expect(String(patchPreflight.headers['access-control-allow-methods'])).toContain('PATCH');
+    expect(String(patchPreflight.headers['access-control-allow-methods'])).toContain('DELETE');
     await app.close();
   });
 });
