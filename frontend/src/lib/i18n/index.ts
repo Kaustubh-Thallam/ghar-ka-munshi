@@ -22,12 +22,12 @@ export type Translator = (
   vars?: Record<string, string | number>,
 ) => string;
 
-export function resolveUiLanguage(replyLanguage: string, uiLanguage: string): string {
-  if (replyLanguage && replyLanguage !== "auto" && replyLanguage in BUNDLES) {
-    return replyLanguage;
-  }
+export function resolveUiLanguage(uiLanguage: string, replyLanguage: string): string {
   if (uiLanguage && uiLanguage in BUNDLES) {
     return uiLanguage;
+  }
+  if (replyLanguage && replyLanguage !== "auto" && replyLanguage in BUNDLES) {
+    return replyLanguage;
   }
   return "en-IN";
 }
@@ -50,7 +50,7 @@ export function translate(
 export function useT() {
   const replyLanguage = usePrefsStore((s) => s.replyLanguage);
   const uiLanguage = usePrefsStore((s) => s.uiLanguage);
-  const lang = resolveUiLanguage(replyLanguage, uiLanguage);
+  const lang = resolveUiLanguage(uiLanguage, replyLanguage);
   const t: Translator = (key, vars) => translate(lang, key, vars);
   return { t, lang };
 }

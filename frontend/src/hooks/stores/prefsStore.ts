@@ -36,6 +36,22 @@ export const usePrefsStore = create<PrefsState>()(
     }),
     {
       name: "gkm-user-prefs",
+      version: 2,
+      migrate: (persisted) => {
+        const p = (persisted as Record<string, unknown>) || {};
+        const reply = typeof p.replyLanguage === "string" ? p.replyLanguage : "auto";
+        const ui =
+          typeof p.uiLanguage === "string"
+            ? p.uiLanguage
+            : reply !== "auto"
+              ? reply
+              : "en-IN";
+        return {
+          ...p,
+          replyLanguage: reply,
+          uiLanguage: ui,
+        };
+      },
     },
   ),
 );

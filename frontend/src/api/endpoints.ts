@@ -697,4 +697,8 @@ export const endpoints = {
     ]);
     return mapBriefing(brief, stats);
   },
+
+  getAlerts: async (): Promise<import("@/types/domain").HouseholdAlertsResponse> => {
+    return apiClient.get<import("@/types/domain").HouseholdAlertsResponse>("/briefings/alerts");
+  },
 };

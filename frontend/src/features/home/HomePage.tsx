@@ -1,17 +1,9 @@
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { ChevronRight, Keyboard } from "lucide-react";
+import { Bell, ChevronRight, Keyboard } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { AuthorChip } from "@/components/common/AuthorChip";
-import { CategoryIcon } from "@/components/common/CategoryIcon";
-import { DateLabel } from "@/components/common/DateLabel";
+import { AlertRow, useAlertSettle } from "@/components/common/AlertsSheet";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
-import { Money } from "@/components/common/Money";
-import {
-  QuickSettleButton,
-  canMutateEntry,
-  useQuickSettle,
-} from "@/components/common/QuickSettleButton";
 import { Card } from "@/components/ui/Card";
 import { toast } from "@/components/ui/Toast";
 import { useAuthStore } from "@/hooks/stores/authStore";
@@ -29,7 +21,7 @@ export function HomePage() {
   const navigate = useNavigate();
   const { t, lang } = useT();
   const { member } = useAuthStore();
-  const { entries, briefing, isLoading, hasLoaded, refreshLedger, regenerateBriefing } =
+  const { alerts, briefing, isLoading, hasLoaded, openAlerts, refreshLedger, regenerateBriefing } =
     useLedgerStore();
   const openOverlay = useVoiceStore((s) => s.openOverlay);
   const { stop, unlockAudio } = useAudioPlayer();
@@ -37,7 +29,7 @@ export function HomePage() {
 
   const [typeInsteadOpen, setTypeInsteadOpen] = useState(false);
   const [generatingBriefing, setGeneratingBriefing] = useState(false);
-  const { settlingId, settleEntry } = useQuickSettle();
+  const { settlingEntryId, settleAlert } = useAlertSettle();
   const canWrite = member?.role !== "viewer";
 
   useEffect(() => {
@@ -46,7 +38,7 @@ export function HomePage() {
     }
   }, [hasLoaded, refreshLedger]);
 
-  const recentEntries = entries.slice(0, 5);
+  const previewAlerts = alerts.slice(0, 3);
   const todayLabel = (() => {
     try {
       return new Intl.DateTimeFormat(lang, {
@@ -147,64 +139,42 @@ export function HomePage() {
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-heading text-xl font-bold text-deep-brown-900">
-            {t("recentEntries")}
-          </h2>
-          <button
-            type="button"
-            onClick={() => navigate("/entries")}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-saffron-700 hover:text-saffron-800"
-          >
-            <span>{t("viewAll", { count: entries.length })}</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <Bell className="w-4 h-4 text-saffron-600 shrink-0" />
+            <h2 className="font-heading text-xl font-bold text-deep-brown-900">
+              {t("alertsTitle")}
+            </h2>
+          </div>
+          {alerts.length > 0 && (
+            <button
+              type="button"
+              onClick={openAlerts}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-saffron-700 hover:text-saffron-800"
+            >
+              <span>{t("viewAllAlerts", { count: alerts.length })}</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         <div className="space-y-2.5">
           {isLoading && !hasLoaded ? (
-            <LoadingSkeleton variant="card" count={3} />
-          ) : recentEntries.length === 0 ? (
-            <Card variant="ledger" className="p-5 text-center text-sm text-deep-brown-500">
-              {t("noRecordsYet")}
+            <LoadingSkeleton variant="card" count={2} />
+          ) : previewAlerts.length === 0 ? (
+            <Card variant="ledger" className="p-4 text-center space-y-1">
+              <p className="text-sm font-semibold text-deep-brown-800">{t("alertsEmpty")}</p>
+              <p className="text-xs text-deep-brown-500">{t("alertsAllCaughtUp")}</p>
             </Card>
           ) : (
-            recentEntries.map((entry) => (
-            <Card
-              key={entry.id}
-              variant="ledger"
-              onClick={() => navigate(`/entries?highlight=${entry.id}`)}
-              className="p-3.5"
-            >
-              <div className="flex items-start gap-3">
-                <CategoryIcon type={entry.type} size="md" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-deep-brown-900 leading-snug truncate">
-                      {entry.title}
-                    </h3>
-                    <Money amountMinor={entry.amountMinor} entryType={entry.type} size="sm" />
-                  </div>
-                  {entry.description && (
-                    <p className="text-xs text-deep-brown-500 mt-0.5 truncate">
-                      {entry.description}
-                    </p>
-                  )}
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <AuthorChip name={entry.addedByName} />
-                    <div className="flex items-center gap-2 shrink-0">
-                      <QuickSettleButton
-                        entry={entry}
-                        canMutate={canMutateEntry(member, entry)}
-                        loading={settlingId === entry.id}
-                        onSettle={(target) => void settleEntry(target)}
-                      />
-                      <DateLabel date={entry.dueDate || entry.entryDate} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          ))
+            previewAlerts.map((alert) => (
+              <AlertRow
+                key={alert.id}
+                alert={alert}
+                settling={settlingEntryId === alert.entryId}
+                onSettle={(target) => void settleAlert(target)}
+                onOpenEntry={(entryId) => navigate(`/entries?highlight=${entryId}`)}
+              />
+            ))
           )}
         </div>
       </section>

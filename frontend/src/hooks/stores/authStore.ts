@@ -118,6 +118,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         // Always clear client session on sign out
       }
       useVoiceStore.getState().reset();
+      usePrefsStore.getState().setReplyLanguage("auto");
       set({ status: "anonymous", member: null });
     },
   };

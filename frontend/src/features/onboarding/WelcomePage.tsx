@@ -207,6 +207,7 @@ export function WelcomePage() {
   const selectedMember = lookupMembers.find((m) => m.id === selectedMemberId) ?? null;
 
   const handleHeaderLanguageChange = (langCode: string) => {
+    setReplyLanguage(langCode);
     setUiLanguage(langCode);
     setCreateLang(langCode);
     setJoinLang(langCode);

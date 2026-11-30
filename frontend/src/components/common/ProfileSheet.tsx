@@ -59,8 +59,8 @@ export function ProfileSheet({ isOpen, onClose }: ProfileSheetProps) {
       });
       updateMember(updated);
       const nextUiLang = resolveUiLanguage(
-        selectedLang,
         selectedLang === "auto" ? uiLanguage : selectedLang,
+        selectedLang,
       );
       toast({ message: translate(nextUiLang || activeLang, "profileUpdated"), variant: "success" });
       if (selectedLang !== prevLang) {

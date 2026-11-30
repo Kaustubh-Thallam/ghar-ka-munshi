@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { toast } from "@/components/ui/Toast";
 import {
+  Bell,
   BookOpen,
   ChevronDown,
   Home,
@@ -12,6 +13,7 @@ import {
   Settings,
   Users,
 } from "lucide-react";
+import { AlertsSheet } from "@/components/common/AlertsSheet";
 import { ProfileSheet } from "@/components/common/ProfileSheet";
 import { useAuthStore } from "@/hooks/stores/authStore";
 import { useLedgerStore } from "@/hooks/stores/ledgerStore";
@@ -42,6 +44,13 @@ export function AppShell() {
   const navigate = useNavigate();
   const { t } = useT();
   const { household, member, logout } = useAuthStore();
+  const alerts = useLedgerStore((s) => s.alerts);
+  const isAlertsOpen = useLedgerStore((s) => s.isAlertsOpen);
+  const openAlerts = useLedgerStore((s) => s.openAlerts);
+  const closeAlerts = useLedgerStore((s) => s.closeAlerts);
+  const hasLoaded = useLedgerStore((s) => s.hasLoaded);
+  const isLoading = useLedgerStore((s) => s.isLoading);
+  const refreshLedger = useLedgerStore((s) => s.refreshLedger);
   const resetLedger = useLedgerStore((s) => s.resetLedger);
   const isVoiceOpen = useVoiceStore((s) => s.isOpen);
   const openOverlay = useVoiceStore((s) => s.openOverlay);
@@ -55,6 +64,13 @@ export function AppShell() {
   const [signingOut, setSigningOut] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const signOutLockRef = useRef(false);
+  const hasHighAlert = alerts.some((alert) => alert.severity === "high");
+
+  useEffect(() => {
+    if (!hasLoaded && !isLoading) {
+      void refreshLedger();
+    }
+  }, [hasLoaded, isLoading, refreshLedger]);
 
   useEffect(() => {
     const warm = () => {
@@ -150,24 +166,44 @@ export function AppShell() {
             </div>
           </button>
 
-          <div ref={menuContainerRef} className="relative shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              aria-haspopup="menu"
-              aria-expanded={accountMenuOpen}
-              onClick={() => setAccountMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-cream-200/90 hover:bg-amber-100 border border-deep-brown-200/80 px-3 py-1.5 text-xs font-semibold text-deep-brown-900 transition-colors"
+              onClick={openAlerts}
+              aria-label={t("alertsButtonAria")}
+              className="relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-cream-200/90 hover:bg-amber-100 border border-deep-brown-200/80 text-deep-brown-800 transition-colors"
             >
-              <span className="w-5 h-5 rounded-full bg-gradient-saffron text-white text-[10px] font-bold inline-flex items-center justify-center">
-                {(member?.name?.[0] || "A").toUpperCase()}
-              </span>
-              <span className="max-w-[96px] truncate">{member?.name || "Amma"}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-deep-brown-500 transition-transform ${
-                  accountMenuOpen ? "rotate-180" : ""
-                }`}
-              />
+              <Bell className="w-4 h-4" />
+              {alerts.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white inline-flex items-center justify-center shadow-sm ${
+                    hasHighAlert ? "bg-terracotta-500" : "bg-saffron-600"
+                  }`}
+                >
+                  {alerts.length > 9 ? "9+" : alerts.length}
+                </span>
+              )}
             </button>
+
+            <div ref={menuContainerRef} className="relative shrink-0">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-cream-200/90 hover:bg-amber-100 border border-deep-brown-200/80 px-3 py-1.5 text-xs font-semibold text-deep-brown-900 transition-colors"
+              >
+                <span className="w-5 h-5 rounded-full bg-gradient-saffron text-white text-[10px] font-bold inline-flex items-center justify-center">
+                  {(member?.name?.[0] || "A").toUpperCase()}
+                </span>
+                <span className="max-w-[96px] truncate">{member?.name || "Amma"}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-deep-brown-500 transition-transform ${
+                    accountMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
 
             {accountMenuOpen && (
               <div
@@ -250,6 +286,7 @@ export function AppShell() {
               </div>
             )}
           </div>
+          </div>
         </div>
       </header>
 
@@ -310,6 +347,7 @@ export function AppShell() {
         </div>
       </nav>
 
+      <AlertsSheet isOpen={isAlertsOpen} onClose={closeAlerts} />
       <ProfileSheet isOpen={profileOpen} onClose={() => setProfileOpen(false)} />
 
       <Suspense fallback={null}>

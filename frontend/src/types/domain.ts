@@ -166,3 +166,28 @@ export const SPOKEN_LANGUAGES: LanguageOption[] = [
   { code: "or-IN", name: "Odia", nativeLabel: "ଓଡ଼ିଆ", spokenSupported: true },
   { code: "en-IN", name: "English (India)", nativeLabel: "English", spokenSupported: true },
 ];
+
+export type HouseholdAlertKind =
+  | "overdue_bill"
+  | "due_today"
+  | "upcoming_due"
+  | "gas_refill"
+  | "pending_money";
+
+export interface HouseholdAlert {
+  id: string;
+  kind: HouseholdAlertKind;
+  severity: "high" | "medium" | "low";
+  entryId: string;
+  entryType: EntryType;
+  title: string;
+  contactName: string | null;
+  amountMinor: number | null;
+  dueDate: string | null;
+  daysDelta: number;
+}
+
+export interface HouseholdAlertsResponse {
+  date: string;
+  alerts: HouseholdAlert[];
+}

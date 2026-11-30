@@ -10,7 +10,7 @@ export function Providers({ children }: { children: ReactNode }) {
   const replyLanguage = usePrefsStore((s) => s.replyLanguage);
   const uiLanguage = usePrefsStore((s) => s.uiLanguage);
   const hydrateSession = useAuthStore((s) => s.hydrateSession);
-  const activeLang = resolveUiLanguage(replyLanguage, uiLanguage);
+  const activeLang = resolveUiLanguage(uiLanguage, replyLanguage);
 
   useEffect(() => {
     document.documentElement.lang = activeLang;

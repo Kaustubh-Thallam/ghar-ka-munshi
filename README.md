@@ -2,14 +2,14 @@
 
 > **Your family's voice-first household clerk — speak naturally in any Indian language, hear a warm confirmation read back, and ask questions grounded in your family's real records.**
 
-Indian households track dozens of everyday details in scattered chats, paper slips, and memory: *when the cooking gas was booked*, *how much was lent to a neighbor*, *when the electricity bill is due*, or *where important documents were kept*. **Ghar Ka Munshi** turns natural spoken notes into a shared, searchable household ledger across **22 scheduled Indian languages + Indian English**.
+Indian households track dozens of everyday details in scattered chats, paper slips, and memory: *when the cooking gas was booked*, *how much was lent to a neighbor*, *when the electricity bill is due*, or *where important documents were kept*. **Ghar Ka Munshi** turns natural spoken notes into a shared, searchable household ledger across **11 Indian languages** (Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi, Odia, and Indian English).
 
 ---
 
 ## Key Features
 
-- **Multilingual Voice Capture (`22+1` Languages)**
-  Speak naturally in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, and 12 additional scheduled Indian languages via Sarvam `saaras:v4` codemix speech-to-text.
+- **Multilingual Voice Capture (11 Indian Languages)**
+  Speak naturally in Hindi, Hinglish, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, or Indian English via Sarvam `saaras:v4` codemix speech-to-text, with full localized UI across all 11 languages.
 - **Spoken Confirmation Before Saving**
   Every voice or typed note is extracted into structured entries (bills, loans/repayments, gas refills, health notes, document locations, service visits) — including multi-item sentences — and spoken back via Sarvam `bulbul:v3` TTS (11 Indian languages + `en-IN`) so any family member can confirm, edit, or cancel.
 - **Partial Repayment & Amount Guardrails**

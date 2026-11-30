@@ -38,6 +38,7 @@ export function SettingsPage() {
   const resetLedger = useLedgerStore((s) => s.resetLedger);
   const {
     replyLanguage,
+    uiLanguage,
     fontScale,
     autoplayReplies,
     holdToTalk,
@@ -119,7 +120,10 @@ export function SettingsPage() {
               .then((updated) => {
                 if (seq !== langSeqRef.current) return;
                 updateMember(updated);
-                const nextUiLang = resolveUiLanguage(nextLang, nextLang);
+                const nextUiLang = resolveUiLanguage(
+                  nextLang === "auto" ? uiLanguage : nextLang,
+                  nextLang,
+                );
                 toast({ message: translate(nextUiLang, "langUpdatedToast"), variant: "success" });
                 void useLedgerStore.getState().regenerateBriefing().catch(() => {});
               })

@@ -1,7 +1,13 @@
 import { create } from "zustand";
 import { format } from "date-fns";
 import { endpoints } from "@/api/endpoints";
-import type { AskMessage, BriefingSummary, EntryType, HouseholdEntry } from "@/types/domain";
+import type {
+  AskMessage,
+  BriefingSummary,
+  EntryType,
+  HouseholdAlert,
+  HouseholdEntry,
+} from "@/types/domain";
 
 const EMPTY_BRIEFING: BriefingSummary = {
   id: "brf-initial",
@@ -24,9 +30,13 @@ interface LedgerState {
   nextCursor: string | null;
   askHistory: AskMessage[];
   briefing: BriefingSummary;
+  alerts: HouseholdAlert[];
+  isAlertsOpen: boolean;
   isLoading: boolean;
   isLoadingMore: boolean;
   hasLoaded: boolean;
+  openAlerts: () => void;
+  closeAlerts: () => void;
   refreshLedger: () => Promise<void>;
   loadMoreEntries: () => Promise<void>;
   resetLedger: () => void;
@@ -64,10 +74,20 @@ interface LedgerState {
 }
 
 function syncBriefingBackground(set: (partial: Partial<LedgerState>) => void) {
-  void endpoints
-    .getBriefing()
-    .then((briefing) => set({ briefing }))
-    .catch(() => {});
+  void Promise.allSettled([endpoints.getBriefing(), endpoints.getAlerts()]).then(
+    ([briefingRes, alertsRes]) => {
+      const patch: Partial<LedgerState> = {};
+      if (briefingRes.status === "fulfilled") {
+        patch.briefing = briefingRes.value;
+      }
+      if (alertsRes.status === "fulfilled") {
+        patch.alerts = alertsRes.value.alerts;
+      }
+      if (Object.keys(patch).length > 0) {
+        set(patch);
+      }
+    },
+  );
 }
 
 export const useLedgerStore = create<LedgerState>((set, get) => ({
@@ -75,9 +95,14 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
   nextCursor: null,
   askHistory: [],
   briefing: EMPTY_BRIEFING,
+  alerts: [],
+  isAlertsOpen: false,
   isLoading: false,
   isLoadingMore: false,
   hasLoaded: false,
+
+  openAlerts: () => set({ isAlertsOpen: true }),
+  closeAlerts: () => set({ isAlertsOpen: false }),
 
   refreshLedger: () => {
     if (inflightRefresh) return inflightRefresh;
@@ -85,12 +110,14 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
     inflightRefresh = Promise.all([
       endpoints.getEntriesPage({ limit: DEFAULT_PAGE_SIZE }),
       endpoints.getBriefing(),
+      endpoints.getAlerts().catch(() => ({ date: "", alerts: [] as HouseholdAlert[] })),
     ])
-      .then(([page, briefing]) => {
+      .then(([page, briefing, alertsRes]) => {
         set({
           entries: page.items,
           nextCursor: page.nextCursor,
           briefing,
+          alerts: alertsRes.alerts,
           isLoading: false,
           hasLoaded: true,
         });
@@ -135,6 +162,8 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       nextCursor: null,
       askHistory: [],
       briefing: EMPTY_BRIEFING,
+      alerts: [],
+      isAlertsOpen: false,
       isLoading: false,
       isLoadingMore: false,
       hasLoaded: false,
@@ -182,8 +211,10 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
 
   markPaid: async (id) => {
     const prevEntries = get().entries;
+    const prevAlerts = get().alerts;
     set({
       entries: prevEntries.map((item) => (item.id === id ? { ...item, status: "paid" } : item)),
+      alerts: prevAlerts.filter((alert) => alert.entryId !== id),
     });
     try {
       const updated = await endpoints.updateEntry(id, { status: "paid" });
@@ -192,17 +223,19 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       }));
       syncBriefingBackground(set);
     } catch (err) {
-      set({ entries: prevEntries });
+      set({ entries: prevEntries, alerts: prevAlerts });
       throw err;
     }
   },
 
   markSettled: async (id) => {
     const prevEntries = get().entries;
+    const prevAlerts = get().alerts;
     set({
       entries: prevEntries.map((item) =>
         item.id === id ? { ...item, status: "settled", outstandingMinor: 0 } : item,
       ),
+      alerts: prevAlerts.filter((alert) => alert.entryId !== id),
     });
     try {
       const updated = await endpoints.updateEntry(id, { status: "settled" });
@@ -211,19 +244,23 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       }));
       syncBriefingBackground(set);
     } catch (err) {
-      set({ entries: prevEntries });
+      set({ entries: prevEntries, alerts: prevAlerts });
       throw err;
     }
   },
 
   deleteEntry: async (id) => {
     const prevEntries = get().entries;
-    set({ entries: prevEntries.filter((item) => item.id !== id) });
+    const prevAlerts = get().alerts;
+    set({
+      entries: prevEntries.filter((item) => item.id !== id),
+      alerts: prevAlerts.filter((alert) => alert.entryId !== id),
+    });
     try {
       await endpoints.deleteEntry(id);
       syncBriefingBackground(set);
     } catch (err) {
-      set({ entries: prevEntries });
+      set({ entries: prevEntries, alerts: prevAlerts });
       throw err;
     }
   },

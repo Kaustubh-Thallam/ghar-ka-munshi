@@ -25,6 +25,7 @@ export function AskPage() {
     t("chipBills"),
     t("chipFaq"),
     t("chipFaqInvite"),
+    t("chipFaqAlerts"),
   ];
   const { member } = useAuthStore();
   const { askHistory, askLedger } = useLedgerStore();
