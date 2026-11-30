@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { CATEGORY_META } from "@/components/common/CategoryIcon";
+import { CATEGORY_META, getCategoryLabel } from "@/components/common/CategoryIcon";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
+import { useT } from "@/lib/i18n";
 import type { DraftItem, EntryType } from "@/types/domain";
 
-const DRAFT_TYPE_OPTIONS = (Object.entries(CATEGORY_META) as [EntryType, { label: string }][]).map(
-  ([value, meta]) => ({ value, label: meta.label }),
-);
+const DRAFT_ENTRY_TYPES = Object.keys(CATEGORY_META) as EntryType[];
 
 interface DraftItemEditSheetProps {
   item: DraftItem | null;
@@ -16,6 +15,7 @@ interface DraftItemEditSheetProps {
 }
 
 export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheetProps) {
+  const { t } = useT();
   const [type, setType] = useState<EntryType>("general_note");
   const [title, setTitle] = useState("");
   const [amountRupees, setAmountRupees] = useState("");
@@ -72,11 +72,11 @@ export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheet
   };
 
   return (
-    <Sheet isOpen={Boolean(item)} onClose={onClose} title="Edit Draft Entry">
+    <Sheet isOpen={Boolean(item)} onClose={onClose} title={t("editDraftTitle")}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="draft-entry-type" className="block text-sm font-medium text-deep-brown-800">
-            Type
+            {t("draftTypeLabel")}
           </label>
           <select
             id="draft-entry-type"
@@ -85,16 +85,16 @@ export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheet
             onChange={(e) => setType(e.target.value as EntryType)}
             className="w-full h-12 rounded-xl border border-deep-brown-200 bg-cream-50 px-3.5 text-deep-brown-900 focus:border-saffron-500 focus:bg-white"
           >
-            {DRAFT_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
+            {DRAFT_ENTRY_TYPES.map((entryType) => (
+              <option key={entryType} value={entryType}>
+                {getCategoryLabel(entryType, t)}
               </option>
             ))}
           </select>
         </div>
 
         <Input
-          label="Title"
+          label={t("titleLabel")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           required
@@ -102,30 +102,30 @@ export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheet
 
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Amount (₹)"
+            label={t("amountLabel")}
             type="number"
             min="0"
             step="1"
-            placeholder="Optional"
+            placeholder={t("optionalPlaceholder")}
             value={amountRupees}
             onChange={(e) => setAmountRupees(e.target.value)}
           />
           <Input
-            label="Person / Biller"
-            placeholder="Optional"
+            label={t("personBillerLabel")}
+            placeholder={t("optionalPlaceholder")}
             value={counterparty}
             onChange={(e) => setCounterparty(e.target.value)}
           />
         </div>
 
         <Input
-          label={isDueType ? "Due Date" : "Date"}
+          label={isDueType ? t("dueDateLabel") : t("dateLabel")}
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
         <Input
-          label="Note / Details"
+          label={t("noteDetailsLabel")}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
@@ -139,17 +139,18 @@ export function DraftItemEditSheet({ item, onClose, onSave }: DraftItemEditSheet
               className="mt-0.5 rounded border-amber-400 text-forest-green-900 focus:ring-forest-green-900"
             />
             <span>
-              Update existing record <strong>&ldquo;{item.targetEntry.title}&rdquo;</strong> (uncheck to save as a separate new record instead)
+              {t("updateMatchedPrefix")} <strong>&ldquo;{item.targetEntry.title}&rdquo;</strong>{" "}
+              {t("uncheckForNewHint")}
             </span>
           </label>
         )}
 
         <div className="flex items-center gap-2.5 pt-2">
           <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button type="submit" variant="primary" className="flex-1">
-            Apply Changes
+            {t("applyChanges")}
           </Button>
         </div>
       </form>

@@ -10,7 +10,27 @@ import {
   StickyNote,
   Wrench,
 } from "lucide-react";
+import type { TranslationKey, Translator } from "@/lib/i18n";
 import type { EntryType } from "@/types/domain";
+
+const CATEGORY_LABEL_KEYS: Record<EntryType, TranslationKey> = {
+  gas_booked: "catGasBooked",
+  gas_delivered: "catGasDelivered",
+  money_lent: "catMoneyLent",
+  money_borrowed: "catMoneyBorrowed",
+  money_repayment: "catMoneyRepayment",
+  bill_due: "catBillDue",
+  bill_paid: "catBillPaid",
+  health_note: "catHealthNote",
+  document_location: "catDocumentLocation",
+  service_visit: "catServiceVisit",
+  general_note: "catGeneralNote",
+};
+
+export function getCategoryLabel(type: EntryType, t: Translator): string {
+  const key = CATEGORY_LABEL_KEYS[type] ?? "catGeneralNote";
+  return t(key);
+}
 
 interface CategoryMeta {
   label: string;

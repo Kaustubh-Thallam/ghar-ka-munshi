@@ -14,15 +14,18 @@ import { useLedgerStore } from "@/hooks/stores/ledgerStore";
 import { usePrefsStore } from "@/hooks/stores/prefsStore";
 import { useVoiceStore } from "@/hooks/stores/voiceStore";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
-
-const QUICK_CHIPS = [
-  "Who owes us money?",
-  "When did we book gas?",
-  "What bills are due?",
-];
+import { useT } from "@/lib/i18n";
 
 export function AskPage() {
   const navigate = useNavigate();
+  const { t } = useT();
+  const quickChips = [
+    t("chipOwes"),
+    t("chipGas"),
+    t("chipBills"),
+    t("chipFaq"),
+    t("chipFaqInvite"),
+  ];
   const { member } = useAuthStore();
   const { askHistory, askLedger } = useLedgerStore();
   const replyLanguage = usePrefsStore((s) => s.replyLanguage);
@@ -71,7 +74,7 @@ export function AskPage() {
 
   const handleMicAsk = () => {
     if (member?.role === "viewer") {
-      toast({ message: "Viewer accounts can type questions below", variant: "info" });
+      toast({ message: t("viewerAskHint"), variant: "info" });
       return;
     }
     stop();
@@ -82,17 +85,15 @@ export function AskPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <section className="space-y-1">
-        <h1 className="font-heading text-3xl font-bold text-deep-brown-900">Ask Your Home</h1>
-        <p className="text-sm text-deep-brown-600">
-          Ask in any language — answers are grounded strictly in your household ledger.
-        </p>
+        <h1 className="font-heading text-3xl font-bold text-deep-brown-900">{t("askTitle")}</h1>
+        <p className="text-sm text-deep-brown-600">{t("askSubtitle")}</p>
       </section>
 
       <Card variant="ledger" className="p-4 space-y-4">
         <div className="flex flex-col items-center gap-2 py-1">
-          <MicButton size="page" onClick={handleMicAsk} ariaLabel="Ask by voice" />
+          <MicButton size="page" onClick={handleMicAsk} ariaLabel={t("tapMicToAsk")} />
           <p className="text-xs font-medium text-deep-brown-500">
-            Tap mic to ask aloud
+            {member?.role === "viewer" ? t("viewerAskHint") : t("tapMicToAsk")}
           </p>
         </div>
 
@@ -101,18 +102,18 @@ export function AskPage() {
             id="ask-question-input"
             name="question"
             type="text"
-            aria-label="Ask a question about your family ledger"
+            aria-label={t("askTitle")}
             readOnly={asking}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask e.g. Who owes us money?"
+            placeholder={t("askPlaceholder")}
             className="flex-1 h-12 rounded-xl border border-deep-brown-200 bg-cream-50 px-4 text-sm text-deep-brown-900 placeholder:text-deep-brown-400 focus:border-saffron-500 focus:bg-white focus:ring-2 focus:ring-saffron-500/20 read-only:opacity-70"
           />
           <button
             type="submit"
             disabled={!question.trim() || asking}
             aria-busy={asking}
-            aria-label={asking ? "Searching ledger" : "Ask question"}
+            aria-label={asking ? t("searchingLedger") : t("askTitle")}
             className="touch-target w-12 h-12 rounded-xl bg-gradient-saffron text-white shadow-card flex items-center justify-center disabled:opacity-45 hover:shadow-card-hover active:scale-95 transition-all"
           >
             {asking ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowUp className="w-5 h-5" />}
@@ -120,7 +121,7 @@ export function AskPage() {
         </form>
 
         <div className="flex flex-wrap gap-2">
-          {QUICK_CHIPS.map((chip) => (
+          {quickChips.map((chip) => (
             <button
               key={chip}
               type="button"
@@ -138,7 +139,7 @@ export function AskPage() {
         <div className="space-y-2" role="status" aria-live="polite">
           <p className="text-xs font-medium text-saffron-700 flex items-center gap-1.5">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            <span>Searching your household ledger...</span>
+            <span>{t("searchingLedger")}</span>
           </p>
           <LoadingSkeleton variant="card" count={1} />
         </div>
@@ -147,8 +148,8 @@ export function AskPage() {
       {askHistory.length === 0 && !asking ? (
         <EmptyState
           icon={MessageCircle}
-          title="Ask anything about your home"
-          subtitle="Try asking who owes money, when gas was booked, or where important papers are kept."
+          title={t("askEmptyTitle")}
+          subtitle={t("askEmptySubtitle")}
         />
       ) : (
         <div className="space-y-5">
@@ -165,7 +166,7 @@ export function AskPage() {
                 <Card variant="ledger" className="p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-saffron-700">
-                      Munshi Answer
+                      {t("munshiAnswer")}
                     </span>
                     {item.tts && (
                       <button
@@ -178,12 +179,12 @@ export function AskPage() {
                         {playingThis ? (
                           <>
                             <Pause className="w-3.5 h-3.5" />
-                            <span>Playing...</span>
+                            <span>{t("playing")}</span>
                           </>
                         ) : (
                           <>
                             <Volume2 className="w-3.5 h-3.5 text-saffron-600" />
-                            <span>Listen</span>
+                            <span>{t("listen")}</span>
                           </>
                         )}
                       </button>
@@ -195,7 +196,7 @@ export function AskPage() {
                   {item.citedEntries.length > 0 && (
                     <div className="pt-2 border-t border-deep-brown-100 space-y-2">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-deep-brown-500">
-                        Cited Ledger Sources
+                        {t("citedSources")}
                       </p>
                       <div className="space-y-2">
                         {item.citedEntries.map((entry) => (

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { endpoints } from "@/api/endpoints";
 import { AuthorChip } from "@/components/common/AuthorChip";
-import { CATEGORY_META, CategoryIcon } from "@/components/common/CategoryIcon";
+import { CATEGORY_META, CategoryIcon, getCategoryLabel } from "@/components/common/CategoryIcon";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DateLabel } from "@/components/common/DateLabel";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -31,24 +31,35 @@ import { toast } from "@/components/ui/Toast";
 import { useAuthStore } from "@/hooks/stores/authStore";
 import { useLedgerStore } from "@/hooks/stores/ledgerStore";
 import { formatDateGroup, formatRupees, getEntryCategoryTab, type DateGroupLabel } from "@/lib/format";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import type { EntryCategoryTab, HouseholdEntry } from "@/types/domain";
 import { EntryFormModal } from "./EntryFormModal";
 
-const CATEGORY_TABS: { id: EntryCategoryTab; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "money", label: "Money ₹" },
-  { id: "bills", label: "Bills" },
-  { id: "supplies", label: "Supplies" },
-  { id: "health", label: "Health" },
-  { id: "documents", label: "Documents" },
-  { id: "notes", label: "Notes" },
+const CATEGORY_TABS: { id: EntryCategoryTab; labelKey: TranslationKey }[] = [
+  { id: "all", labelKey: "tabAll" },
+  { id: "money", labelKey: "tabMoney" },
+  { id: "bills", labelKey: "tabBills" },
+  { id: "supplies", labelKey: "tabSupplies" },
+  { id: "health", labelKey: "tabHealth" },
+  { id: "documents", labelKey: "tabDocuments" },
+  { id: "notes", labelKey: "tabNotes" },
 ];
 
 const GROUP_ORDER: DateGroupLabel[] = ["Upcoming", "Today", "Yesterday", "This Week", "Earlier"];
 
+const GROUP_LABEL_KEYS: Record<DateGroupLabel, TranslationKey> = {
+  Upcoming: "dateUpcoming",
+  Today: "dateToday",
+  Yesterday: "dateYesterday",
+  "This Week": "dateThisWeek",
+  Earlier: "dateEarlier",
+};
+
 export function EntriesPage() {
+  const { t } = useT();
   const [params] = useSearchParams();
-  const initialTab = (params.get("tab") as EntryCategoryTab) || "all";
+  const paramTab = params.get("tab") as EntryCategoryTab | null;
+  const initialTab = paramTab || "all";
   const highlightId = params.get("highlight");
 
   const { member } = useAuthStore();
@@ -79,8 +90,14 @@ export function EntriesPage() {
   }, [hasLoaded, refreshLedger]);
 
   const [activeTab, setActiveTab] = useState<EntryCategoryTab>(
-    CATEGORY_TABS.some((t) => t.id === initialTab) ? initialTab : "all",
+    CATEGORY_TABS.some((tab) => tab.id === initialTab) ? initialTab : "all",
   );
+
+  useEffect(() => {
+    if (paramTab && CATEGORY_TABS.some((tab) => tab.id === paramTab)) {
+      setActiveTab(paramTab);
+    }
+  }, [paramTab]);
   const [rawSearch, setRawSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [remoteSearchItems, setRemoteSearchItems] = useState<HouseholdEntry[] | null>(null);
@@ -187,13 +204,13 @@ export function EntriesPage() {
       setDeleteTarget(null);
       setSelectedEntry(null);
       toast({
-        message: `Removed "${target.title}"`,
+        message: t("removedToast", { title: target.title }),
         variant: "info",
-        actionLabel: "Restore",
+        actionLabel: t("restore"),
         onAction: () => {
           void restoreEntry(target.id)
             .then(() => {
-              toast({ message: `Restored "${target.title}"`, variant: "success" });
+              toast({ message: t("restoredToast", { title: target.title }), variant: "success" });
             })
             .catch((err) => {
               toast({
@@ -220,10 +237,10 @@ export function EntriesPage() {
       <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="font-heading text-3xl font-bold text-deep-brown-900">
-            Household Ledger
+            {t("householdLedger")}
           </h1>
           <p className="text-xs text-deep-brown-500 mt-0.5">
-            {entries.length} shared family records
+            {t("sharedRecordsCount", { count: entries.length })}
           </p>
         </div>
         {canWrite && (
@@ -236,7 +253,7 @@ export function EntriesPage() {
               setFormOpen(true);
             }}
           >
-            Add
+            {t("add")}
           </Button>
         )}
       </div>
@@ -249,6 +266,7 @@ export function EntriesPage() {
             <button
               key={tab.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all border ${
                 active
@@ -256,7 +274,7 @@ export function EntriesPage() {
                   : "bg-cream-100 text-deep-brown-700 border-deep-brown-200/70 hover:bg-cream-200"
               }`}
             >
-              <span>{tab.label}</span>
+              <span>{t(tab.labelKey)}</span>
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] ${
                   active ? "bg-amber-500 text-deep-brown-950" : "bg-cream-200 text-deep-brown-600"
@@ -276,21 +294,21 @@ export function EntriesPage() {
           id="entries-search"
           name="search"
           type="search"
-          aria-label="Search household records"
+          aria-label={t("searchPlaceholder")}
           value={rawSearch}
           onChange={(e) => setRawSearch(e.target.value)}
-          placeholder="Search bills, names, medicines, documents..."
+          placeholder={t("searchPlaceholder")}
           className="w-full h-11 rounded-xl border border-deep-brown-200 bg-cream-50 pl-10 pr-10 text-sm text-deep-brown-900 placeholder:text-deep-brown-400 focus:border-saffron-500 focus:bg-white focus:ring-2 focus:ring-saffron-500/20"
         />
         {isSearchingRemote ? (
           <Loader2
-            aria-label="Searching records"
+            aria-label={t("searchingLedger")}
             className="w-4 h-4 text-saffron-600 animate-spin absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
           />
         ) : rawSearch ? (
           <button
             type="button"
-            aria-label="Clear search"
+            aria-label={t("clearSearch")}
             onClick={() => setRawSearch("")}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-deep-brown-400 hover:text-deep-brown-800 hover:bg-cream-200"
           >
@@ -305,8 +323,8 @@ export function EntriesPage() {
       ) : groupedEntries.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="No matching records"
-          subtitle="Try clearing your search or tap the mic button below to speak a new entry."
+          title={t("noMatchingRecords")}
+          subtitle={t("noMatchingSubtitle")}
           action={
             <Button
               variant="secondary"
@@ -316,7 +334,7 @@ export function EntriesPage() {
                 setRawSearch("");
               }}
             >
-              Reset Filters
+              {t("resetFilters")}
             </Button>
           }
         />
@@ -326,7 +344,7 @@ export function EntriesPage() {
             <section key={group} className="space-y-2.5">
               <div className="flex items-center gap-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-deep-brown-500">
-                  {group}
+                  {t(GROUP_LABEL_KEYS[group])}
                 </h2>
                 <div className="ledger-rule flex-1" />
               </div>
@@ -348,21 +366,21 @@ export function EntriesPage() {
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
                                 <span className="text-[11px] font-semibold text-deep-brown-500">
-                                  {meta.label}
+                                  {getCategoryLabel(entry.type, t)}
                                 </span>
                                 {entry.status === "paid" && (
                                   <Badge variant="success" className="text-[10px]">
-                                    Paid
+                                    {t("statusPaid")}
                                   </Badge>
                                 )}
                                 {entry.status === "partial" && (
                                   <Badge variant="warning" className="text-[10px]">
-                                    Partial
+                                    {t("statusPartial")}
                                   </Badge>
                                 )}
                                 {entry.status === "settled" && (
                                   <Badge variant="success" className="text-[10px]">
-                                    Settled
+                                    {t("statusSettled")}
                                   </Badge>
                                 )}
                               </div>
@@ -376,7 +394,7 @@ export function EntriesPage() {
                                 entry.outstandingMinor !== null &&
                                 entry.outstandingMinor !== undefined && (
                                   <p className="text-[11px] font-medium text-amber-800">
-                                    {formatRupees(entry.outstandingMinor)} left
+                                    {t("leftAmount", { amount: formatRupees(entry.outstandingMinor) })}
                                   </p>
                                 )}
                             </div>
@@ -399,7 +417,7 @@ export function EntriesPage() {
                               />
                               <DateLabel
                                 date={entry.dueDate || entry.entryDate}
-                                prefix={entry.dueDate ? "Due:" : undefined}
+                                prefix={entry.dueDate ? t("duePrefix") : undefined}
                               />
                             </div>
                           </div>
@@ -427,7 +445,7 @@ export function EntriesPage() {
                   })
                 }
               >
-                {isLoadingMore ? "Loading more..." : "Load more records"}
+                {isLoadingMore ? t("loadingMore") : t("loadMore")}
               </Button>
             </div>
           )}
@@ -443,7 +461,7 @@ export function EntriesPage() {
         title={selectedEntry?.title}
         subtitle={
           selectedEntry
-            ? `${(CATEGORY_META[selectedEntry.type] || CATEGORY_META.general_note).label} • Added by ${selectedEntry.addedByName}`
+            ? `${getCategoryLabel(selectedEntry.type, t)} • ${t("addedBy", { name: selectedEntry.addedByName })}`
             : undefined
         }
       >
@@ -455,7 +473,7 @@ export function EntriesPage() {
                 <div>
                   <DateLabel
                     date={selectedEntry.dueDate || selectedEntry.entryDate}
-                    prefix={selectedEntry.dueDate ? "Due:" : "Recorded:"}
+                    prefix={selectedEntry.dueDate ? t("duePrefix") : t("recordedPrefix")}
                   />
                   {selectedEntry.counterparty && (
                     <p className="text-sm font-semibold text-deep-brown-900 mt-0.5">
@@ -474,7 +492,7 @@ export function EntriesPage() {
             {selectedEntry.description && (
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-deep-brown-500">
-                  Notes
+                  {t("notesLabel")}
                 </p>
                 <p className="text-sm text-deep-brown-800 leading-relaxed">
                   {selectedEntry.description}
@@ -501,7 +519,10 @@ export function EntriesPage() {
                     void markPaid(entry.id)
                       .then(() => {
                         setSelectedEntry(null);
-                        toast({ message: `Marked "${entry.title}" as Paid`, variant: "success" });
+                        toast({
+                          message: t("markedPaidToast", { title: entry.title }),
+                          variant: "success",
+                        });
                       })
                       .catch((err) => {
                         toast({
@@ -515,7 +536,7 @@ export function EntriesPage() {
                       });
                   }}
                 >
-                  {actionPending === "paid" ? "Updating..." : "Mark Paid"}
+                  {actionPending === "paid" ? t("updatingShort") : t("markPaid")}
                 </Button>
               )}
 
@@ -539,7 +560,7 @@ export function EntriesPage() {
                         .then(() => {
                           setSelectedEntry(null);
                           toast({
-                            message: `Marked "${entry.title}" as Settled`,
+                            message: t("markedSettledToast", { title: entry.title }),
                             variant: "success",
                           });
                         })
@@ -555,7 +576,7 @@ export function EntriesPage() {
                         });
                     }}
                   >
-                    {actionPending === "settled" ? "Settling..." : "Mark Settled"}
+                    {actionPending === "settled" ? t("settlingShort") : t("markSettled")}
                   </Button>
                 )}
 
@@ -572,7 +593,7 @@ export function EntriesPage() {
                       setFormOpen(true);
                     }}
                   >
-                    Edit
+                    {t("edit")}
                   </Button>
 
                   <Button
@@ -582,7 +603,7 @@ export function EntriesPage() {
                     icon={<Trash2 className="w-4 h-4" />}
                     onClick={() => setDeleteTarget(selectedEntry)}
                   >
-                    Delete
+                    {t("delete")}
                   </Button>
                 </>
               )}
@@ -602,13 +623,13 @@ export function EntriesPage() {
           try {
             if (editingEntry) {
               await updateEntry(editingEntry.id, data);
-              toast({ message: "Record updated", variant: "success" });
+              toast({ message: t("recordUpdatedToast"), variant: "success" });
             } else {
               await addEntry({
                 ...data,
                 largeAmountAcknowledged: true,
               });
-              toast({ message: "Added to family ledger", variant: "success" });
+              toast({ message: t("addedToLedgerToast"), variant: "success" });
             }
           } catch (err) {
             toast({
@@ -627,9 +648,10 @@ export function EntriesPage() {
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
-        title="Remove Ledger Record?"
-        description={`Are you sure you want to remove "${deleteTarget?.title}"? You can restore it right after from the notification.`}
-        confirmLabel={actionPending === "delete" ? "Removing..." : "Remove"}
+        title={t("confirmDeleteTitle")}
+        description={t("confirmDeleteDesc", { title: deleteTarget?.title ?? "" })}
+        confirmLabel={actionPending === "delete" ? t("removing") : t("remove")}
+        cancelLabel={t("cancel")}
         destructive
         loading={actionPending === "delete"}
         onConfirm={() => void handleDeleteConfirm()}

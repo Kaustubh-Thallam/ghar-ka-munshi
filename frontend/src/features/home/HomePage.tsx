@@ -19,6 +19,7 @@ import { useLedgerStore } from "@/hooks/stores/ledgerStore";
 import { useVoiceStore } from "@/hooks/stores/voiceStore";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useVoiceTurn } from "@/hooks/useVoiceTurn";
+import { useT } from "@/lib/i18n";
 import { MicButton } from "@/features/voice/MicButton";
 import { TypeInsteadSheet } from "@/features/voice/TypeInsteadSheet";
 import { BriefingCard } from "./BriefingCard";
@@ -26,6 +27,7 @@ import { TodayStrip } from "./TodayStrip";
 
 export function HomePage() {
   const navigate = useNavigate();
+  const { t, lang } = useT();
   const { member } = useAuthStore();
   const { entries, briefing, isLoading, hasLoaded, refreshLedger, regenerateBriefing } =
     useLedgerStore();
@@ -45,11 +47,21 @@ export function HomePage() {
   }, [hasLoaded, refreshLedger]);
 
   const recentEntries = entries.slice(0, 5);
-  const todayLabel = format(new Date(), "EEEE, d MMM");
+  const todayLabel = (() => {
+    try {
+      return new Intl.DateTimeFormat(lang, {
+        weekday: "long",
+        day: "numeric",
+        month: "short",
+      }).format(new Date());
+    } catch {
+      return format(new Date(), "EEEE, d MMM");
+    }
+  })();
 
   const handleHeroMic = () => {
     if (!canWrite) {
-      toast({ message: "Viewer accounts have read-only access", variant: "info" });
+      toast({ message: t("viewerRecordHint"), variant: "info" });
       return;
     }
     stop();
@@ -61,7 +73,7 @@ export function HomePage() {
     setGeneratingBriefing(true);
     try {
       await regenerateBriefing();
-      toast({ message: "Briefing updated from latest household ledger", variant: "success" });
+      toast({ message: t("briefingUpdatedToast"), variant: "success" });
     } catch (err) {
       toast({
         message: err instanceof Error ? err.message : "Could not refresh briefing",
@@ -73,18 +85,18 @@ export function HomePage() {
   };
 
   return (
-    <div className="space-y-5 animate-fade-in">
-      <section className="flex items-end justify-between gap-2 pt-1">
+    <div className="space-y-3.5 animate-fade-in">
+      <section className="flex items-end justify-between gap-2 pt-0.5">
         <div>
           <p className="text-xs font-medium uppercase tracking-wider text-deep-brown-500">
             {todayLabel}
           </p>
           <h1 className="font-heading text-3xl font-bold text-deep-brown-900 mt-0.5">
-            Namaste, {member?.name || "Family"}
+            {t("namasteGreeting", { name: member?.name || "Amma" })}
           </h1>
         </div>
-        <span className="text-xs font-medium text-saffron-700 bg-saffron-50 border border-saffron-200 px-2.5 py-1 rounded-full">
-          22 Languages Ready
+        <span className="text-xs font-medium text-saffron-700 bg-saffron-50 border border-saffron-200 px-2.5 py-1 rounded-full shrink-0">
+          {t("languagesBadge")}
         </span>
       </section>
 
@@ -103,32 +115,30 @@ export function HomePage() {
         onSelectFilter={(tab) => navigate(`/entries?tab=${tab}`)}
       />
 
-      <Card variant="ledger" className="py-5 px-5 text-center space-y-3">
-        <div className="space-y-1">
+      <Card variant="ledger" className="py-3.5 px-4 text-center space-y-2">
+        <div className="space-y-0.5">
           <p className="font-heading text-lg font-semibold text-deep-brown-900">
-            {canWrite ? "Tell your Munshi what happened" : "Read-only household access"}
+            {canWrite ? t("tellMunshi") : t("readOnlyAccess")}
           </p>
           <p className="text-xs text-deep-brown-500">
-            {canWrite
-              ? "Speak naturally in Hindi, Tamil, Telugu, Hinglish, or any Indian language"
-              : "You can ask questions and browse all shared family records."}
+            {canWrite ? t("speakAnyLang") : t("readOnlyHint")}
           </p>
         </div>
 
         {canWrite && (
           <>
-            <div className="py-2 flex justify-center">
-              <MicButton size="hero" onClick={handleHeroMic} />
+            <div className="py-1 flex justify-center">
+              <MicButton size="hero" onClick={handleHeroMic} ariaLabel={t("speakToMunshi")} />
             </div>
 
-            <div className="flex items-center justify-center gap-3 pt-1">
+            <div className="flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => setTypeInsteadOpen(true)}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-saffron-700 hover:text-saffron-800 underline underline-offset-4"
               >
                 <Keyboard className="w-4 h-4" />
-                <span>Type instead</span>
+                <span>{t("typeInstead")}</span>
               </button>
             </div>
           </>
@@ -138,14 +148,14 @@ export function HomePage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-heading text-xl font-bold text-deep-brown-900">
-            Recent Ledger Entries
+            {t("recentEntries")}
           </h2>
           <button
             type="button"
             onClick={() => navigate("/entries")}
             className="inline-flex items-center gap-1 text-xs font-semibold text-saffron-700 hover:text-saffron-800"
           >
-            <span>View all ({entries.length})</span>
+            <span>{t("viewAll", { count: entries.length })}</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
@@ -155,7 +165,7 @@ export function HomePage() {
             <LoadingSkeleton variant="card" count={3} />
           ) : recentEntries.length === 0 ? (
             <Card variant="ledger" className="p-5 text-center text-sm text-deep-brown-500">
-              No household records yet. Tap the mic or Type instead to add your first note.
+              {t("noRecordsYet")}
             </Card>
           ) : (
             recentEntries.map((entry) => (

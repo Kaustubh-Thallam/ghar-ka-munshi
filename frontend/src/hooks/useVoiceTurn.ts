@@ -21,13 +21,14 @@ export function useVoiceTurn() {
     draftItems,
     setPhase,
     setPendingAudioBlob,
+    setLastTypedText,
     setReviewData,
     setAnswerData,
     setError,
     closeOverlay,
     reset,
   } = useVoiceStore();
-  const { refreshLedger, undoLastBatch } = useLedgerStore();
+  const { refreshLedger, undoLastBatch, recordAskMessage } = useLedgerStore();
   const { playUrl } = useAudioPlayer();
 
   const handleTurnResult = useCallback(
@@ -124,11 +125,22 @@ export function useVoiceTurn() {
       }
 
       if (result.kind === "answer") {
+        const questionText = result.transcript || fallbackTranscript;
+        const answerText = result.answerText || result.replyText || "";
+        const citedEntries = result.citedEntries || [];
         setAnswerData({
-          transcript: result.transcript || fallbackTranscript,
-          answerText: result.answerText || result.replyText || "",
-          citedEntries: result.citedEntries || [],
+          transcript: questionText,
+          answerText,
+          citedEntries,
           tts: result.tts,
+        });
+        recordAskMessage({
+          id: `voice-ask-${Date.now()}`,
+          question: questionText,
+          answerText,
+          citedEntries,
+          tts: result.tts,
+          createdAt: new Date().toISOString(),
         });
         if (autoplayReplies && result.tts?.audioUrl) {
           void playUrl(result.tts.audioUrl, "voice-answer");
@@ -145,6 +157,7 @@ export function useVoiceTurn() {
       autoplayReplies,
       closeOverlay,
       playUrl,
+      recordAskMessage,
       refreshLedger,
       reset,
       setAnswerData,
@@ -211,6 +224,7 @@ export function useVoiceTurn() {
       const trimmed = text.trim();
       if (!trimmed || actionLockRef.current) return;
       actionLockRef.current = true;
+      setLastTypedText(trimmed);
       setPhase("processing");
 
       try {
@@ -227,7 +241,15 @@ export function useVoiceTurn() {
         actionLockRef.current = false;
       }
     },
-    [activeCaptureId, handleTurnError, handleTurnResult, mode, replyLanguage, setPhase],
+    [
+      activeCaptureId,
+      handleTurnError,
+      handleTurnResult,
+      mode,
+      replyLanguage,
+      setLastTypedText,
+      setPhase,
+    ],
   );
 
   const simulateSampleCapture = useCallback(async () => {

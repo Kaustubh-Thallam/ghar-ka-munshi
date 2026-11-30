@@ -27,12 +27,14 @@ interface VoiceState {
   answerText: string;
   citedEntries: HouseholdEntry[];
   pendingAudioBlob: Blob | null;
+  lastTypedText: string;
   errorCode: ErrorCode | null;
   errorMessage: string | null;
   openOverlay: (mode?: VoiceMode, initialPhase?: VoicePhase) => void;
   closeOverlay: () => void;
   setPhase: (phase: VoicePhase) => void;
   setPendingAudioBlob: (blob: Blob | null) => void;
+  setLastTypedText: (text: string) => void;
   setReviewData: (data: {
     captureId: string;
     transcript: string;
@@ -66,6 +68,7 @@ export const useVoiceStore = create<VoiceState>((set) => ({
   answerText: "",
   citedEntries: [],
   pendingAudioBlob: null,
+  lastTypedText: "",
   errorCode: null,
   errorMessage: null,
 
@@ -94,6 +97,8 @@ export const useVoiceStore = create<VoiceState>((set) => ({
 
   setPendingAudioBlob: (pendingAudioBlob) => set({ pendingAudioBlob }),
 
+  setLastTypedText: (lastTypedText) => set({ lastTypedText }),
+
   setReviewData: (data) =>
     set({
       phase: "review",
@@ -104,6 +109,7 @@ export const useVoiceStore = create<VoiceState>((set) => ({
       tts: data.tts,
       draftItems: data.draftItems,
       pendingAudioBlob: null,
+      lastTypedText: "",
       errorCode: null,
       errorMessage: null,
     }),
@@ -116,6 +122,7 @@ export const useVoiceStore = create<VoiceState>((set) => ({
       citedEntries: data.citedEntries,
       tts: data.tts,
       pendingAudioBlob: null,
+      lastTypedText: "",
       errorCode: null,
       errorMessage: null,
     }),

@@ -20,12 +20,12 @@ export function MicButton({
 
   const dimensions =
     size === "hero"
-      ? "w-[124px] h-[124px]"
+      ? "w-[100px] h-[100px]"
       : size === "page"
         ? "w-20 h-20"
         : "w-[64px] h-[64px]";
 
-  const iconSize = size === "hero" ? "w-12 h-12" : size === "page" ? "w-8 h-8" : "w-7 h-7";
+  const iconSize = size === "hero" ? "w-10 h-10" : size === "page" ? "w-8 h-8" : "w-7 h-7";
 
   return (
     <div className="relative inline-flex items-center justify-center">
@@ -41,7 +41,7 @@ export function MicButton({
       {size === "hero" && !active && (
         <span
           aria-hidden="true"
-          className="absolute -inset-3 rounded-full border border-amber-400/35 pointer-events-none"
+          className="absolute -inset-2 rounded-full border border-amber-400/35 pointer-events-none"
         />
       )}
       <button

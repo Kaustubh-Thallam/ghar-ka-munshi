@@ -1,5 +1,6 @@
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { formatRupees } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 interface LargeAmountDialogProps {
   isOpen: boolean;
@@ -14,13 +15,14 @@ export function LargeAmountDialog({
   onConfirm,
   onCancel,
 }: LargeAmountDialogProps) {
+  const { t } = useT();
   return (
     <ConfirmDialog
       isOpen={isOpen}
-      title="Confirm Large Amount"
-      description={`You recorded ${formatRupees(amountMinor)}. Please double-check that this rupee amount is correct before saving to the household ledger.`}
-      confirmLabel="Yes, Amount is Right"
-      cancelLabel="Let Me Edit"
+      title={t("confirmLargeTitle")}
+      description={t("confirmLargeDesc", { amount: formatRupees(amountMinor) })}
+      confirmLabel={t("confirmLargeOk")}
+      cancelLabel={t("confirmLargeCancel")}
       onConfirm={onConfirm}
       onCancel={onCancel}
     />

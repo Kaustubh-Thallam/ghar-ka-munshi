@@ -21,10 +21,19 @@ import { toast } from "@/components/ui/Toast";
 import { useAuthStore } from "@/hooks/stores/authStore";
 import { useLedgerStore } from "@/hooks/stores/ledgerStore";
 import { usePrefsStore, type FontScale } from "@/hooks/stores/prefsStore";
+import { resolveUiLanguage, translate, useT } from "@/lib/i18n";
 import { SPOKEN_LANGUAGES } from "@/types/domain";
+
+const ROLE_LABEL_KEYS = {
+  owner: "roleOwner",
+  admin: "roleAdmin",
+  member: "roleMember",
+  viewer: "roleViewer",
+} as const;
 
 export function SettingsPage() {
   const navigate = useNavigate();
+  const { t } = useT();
   const { household, member, updateMember, logout } = useAuthStore();
   const resetLedger = useLedgerStore((s) => s.resetLedger);
   const {
@@ -50,10 +59,10 @@ export function SettingsPage() {
     try {
       await navigator.clipboard.writeText(inviteLink);
       setCopied(true);
-      toast({ message: "Invite link copied!", variant: "success" });
+      toast({ message: t("inviteCopiedToast"), variant: "success" });
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast({ message: `Invite code: ${inviteCode}`, variant: "info" });
+      toast({ message: `${t("householdCodeTitle")}: ${inviteCode}`, variant: "info" });
     }
   };
 
@@ -84,10 +93,8 @@ export function SettingsPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div>
-        <h1 className="font-heading text-3xl font-bold text-deep-brown-900">Settings</h1>
-        <p className="text-xs text-deep-brown-500 mt-0.5">
-          Voice languages, family invite, and reading comfort
-        </p>
+        <h1 className="font-heading text-3xl font-bold text-deep-brown-900">{t("settingsTitle")}</h1>
+        <p className="text-xs text-deep-brown-500 mt-0.5">{t("settingsSubtitle")}</p>
       </div>
 
       {/* 1. Voice Reply Language */}
@@ -95,12 +102,12 @@ export function SettingsPage() {
         <div className="flex items-center gap-2">
           <Globe className="w-5 h-5 text-saffron-600" />
           <h2 className="font-heading text-lg font-bold text-deep-brown-900">
-            Voice Reply Language
+            {t("voiceReplyLangTitle")}
           </h2>
         </div>
 
         <select
-          aria-label="Voice Reply Language"
+          aria-label={t("voiceReplyLangTitle")}
           value={replyLanguage}
           onChange={(e) => {
             const prevLang = replyLanguage;
@@ -112,7 +119,9 @@ export function SettingsPage() {
               .then((updated) => {
                 if (seq !== langSeqRef.current) return;
                 updateMember(updated);
-                toast({ message: "Voice reply language updated", variant: "success" });
+                const nextUiLang = resolveUiLanguage(nextLang, nextLang);
+                toast({ message: translate(nextUiLang, "langUpdatedToast"), variant: "success" });
+                void useLedgerStore.getState().regenerateBriefing().catch(() => {});
               })
               .catch((err) => {
                 if (seq !== langSeqRef.current) return;
@@ -132,10 +141,7 @@ export function SettingsPage() {
           ))}
         </select>
 
-        <p className="text-xs text-deep-brown-500 leading-relaxed">
-          Understands all 22 Indian languages automatically; speaks 11 in natural human voices
-          (text-only reply for the remaining 11 in MVP).
-        </p>
+        <p className="text-xs text-deep-brown-500 leading-relaxed">{t("langHelperText")}</p>
       </Card>
 
       {/* 2. Share Household Invite */}
@@ -143,13 +149,13 @@ export function SettingsPage() {
         <div className="flex items-center gap-2">
           <Share2 className="w-5 h-5 text-saffron-600" />
           <h2 className="font-heading text-lg font-bold text-deep-brown-900">
-            Share Family Invite
+            {t("shareInviteTitle")}
           </h2>
         </div>
 
         <div className="rounded-2xl bg-cream-200/70 border border-deep-brown-200/80 py-4 px-3 text-center">
           <p className="text-[11px] uppercase tracking-wider font-semibold text-deep-brown-500">
-            Household Code
+            {t("householdCodeTitle")}
           </p>
           <p className="font-mono text-3xl font-bold tracking-[0.3em] text-deep-brown-900 mt-1">
             {inviteCode}
@@ -163,7 +169,7 @@ export function SettingsPage() {
             icon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             onClick={() => void handleCopyInvite()}
           >
-            {copied ? "Copied" : "Copy Link"}
+            {copied ? t("copied") : t("copyLink")}
           </Button>
           <Button
             variant="forest"
@@ -181,12 +187,12 @@ export function SettingsPage() {
         <div className="flex items-center gap-2">
           <Eye className="w-5 h-5 text-saffron-600" />
           <h2 className="font-heading text-lg font-bold text-deep-brown-900">
-            Reading & Voice Comfort
+            {t("readingComfortTitle")}
           </h2>
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium text-deep-brown-800">Text Size</p>
+          <p className="text-sm font-medium text-deep-brown-800">{t("textSizeLabel")}</p>
           <div className="grid grid-cols-3 gap-2">
             {([100, 125, 150] as FontScale[]).map((scale) => (
               <button
@@ -222,29 +228,25 @@ export function SettingsPage() {
 
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-medium text-deep-brown-900">Autoplay Spoken Replies</p>
-            <p className="text-xs text-deep-brown-500">
-              Play Munshi&apos;s voice read-back automatically after speaking
-            </p>
+            <p className="text-sm font-medium text-deep-brown-900">{t("autoplayTitle")}</p>
+            <p className="text-xs text-deep-brown-500">{t("autoplayDesc")}</p>
           </div>
           <Switch
             checked={autoplayReplies}
             onCheckedChange={setAutoplayReplies}
-            aria-label="Toggle autoplay replies"
+            aria-label={t("autoplayTitle")}
           />
         </div>
 
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-medium text-deep-brown-900">Hold-to-Talk Mic Mode</p>
-            <p className="text-xs text-deep-brown-500">
-              Hold button while speaking instead of tap-to-start
-            </p>
+            <p className="text-sm font-medium text-deep-brown-900">{t("holdToTalkTitle")}</p>
+            <p className="text-xs text-deep-brown-500">{t("holdToTalkDesc")}</p>
           </div>
           <Switch
             checked={holdToTalk}
             onCheckedChange={setHoldToTalk}
-            aria-label="Toggle hold to talk"
+            aria-label={t("holdToTalkTitle")}
           />
         </div>
       </Card>
@@ -253,7 +255,9 @@ export function SettingsPage() {
       <Card variant="ledger" className="p-4 space-y-3.5">
         <div className="flex items-center gap-2">
           <User className="w-5 h-5 text-saffron-600" />
-          <h2 className="font-heading text-lg font-bold text-deep-brown-900">Account</h2>
+          <h2 className="font-heading text-lg font-bold text-deep-brown-900">
+            {t("accountTitle")}
+          </h2>
         </div>
 
         <div className="flex items-center justify-between rounded-2xl bg-cream-200/60 p-3.5 border border-deep-brown-100">
@@ -267,7 +271,7 @@ export function SettingsPage() {
             </div>
           </div>
           <Badge variant="default" className="uppercase">
-            {member?.role || "owner"}
+            {t(ROLE_LABEL_KEYS[member?.role || "owner"])}
           </Badge>
         </div>
 
@@ -280,7 +284,7 @@ export function SettingsPage() {
             icon={<Users className="w-4 h-4" />}
             onClick={() => navigate("/welcome?tab=signin")}
           >
-            Switch Family Member
+            {t("switchMember")}
           </Button>
           <Button
             variant="destructive"
@@ -290,7 +294,7 @@ export function SettingsPage() {
             icon={<LogOut className="w-4 h-4" />}
             onClick={() => void handleLogout()}
           >
-            {signingOut ? "Signing out..." : "Sign Out"}
+            {signingOut ? t("signingOut") : t("signOut")}
           </Button>
         </div>
       </Card>
@@ -299,14 +303,10 @@ export function SettingsPage() {
       <Card variant="ledger" className="p-4 text-center space-y-2">
         <Badge variant="default" className="mx-auto">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Built Hands-Free with Wispr Flow</span>
+          <span>{t("builtWithWispr")}</span>
         </Badge>
-        <p className="font-heading text-base font-bold text-deep-brown-900">
-          Ghar Ka Munshi • v1.0
-        </p>
-        <p className="text-xs text-deep-brown-500">
-          Scaler × Wispr Flow — &ldquo;India Runs on Voice&rdquo; Hackathon
-        </p>
+        <p className="font-heading text-base font-bold text-deep-brown-900">{t("versionTag")}</p>
+        <p className="text-xs text-deep-brown-500">{t("hackathonCredit")}</p>
       </Card>
     </div>
   );

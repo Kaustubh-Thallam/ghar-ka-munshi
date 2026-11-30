@@ -23,16 +23,18 @@ import { useVoiceStore } from "@/hooks/stores/voiceStore";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useVoiceTurn } from "@/hooks/useVoiceTurn";
+import { useT } from "@/lib/i18n";
 import type { DraftItem } from "@/types/domain";
 import { DraftItemCard } from "./DraftItemCard";
 import { DraftItemEditSheet } from "./DraftItemEditSheet";
 import { LargeAmountDialog } from "./LargeAmountDialog";
 
 interface VoiceOverlayProps {
-  onRequestTypeInstead: () => void;
+  onRequestTypeInstead: (initialText?: string) => void;
 }
 
 export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
+  const { t } = useT();
   const { member } = useAuthStore();
   const holdToTalk = usePrefsStore((s) => s.holdToTalk);
   const {
@@ -47,6 +49,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
     errorCode,
     errorMessage,
     pendingAudioBlob,
+    lastTypedText,
     closeOverlay,
     toggleDraftItem,
     updateDraftItem,
@@ -73,7 +76,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
     onTooShort: () => {
       useVoiceStore
         .getState()
-        .setError("EMPTY_TRANSCRIPT", "Speak a little longer — at least 1 second.");
+        .setError("EMPTY_TRANSCRIPT", t("errShortSpeech"));
     },
   });
 
@@ -143,9 +146,9 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
           <div className="px-5 py-3.5 border-b border-deep-brown-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="font-heading text-lg font-bold text-deep-brown-900">
-                Ghar Ka Munshi
+                {t("appName")}
               </span>
-              <Badge variant="default">Voice Clerk</Badge>
+              <Badge variant="default">{t("voiceClerk")}</Badge>
             </div>
             <button
               type="button"
@@ -168,10 +171,10 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                     </div>
                     <div>
                       <h3 className="font-heading text-xl font-bold text-deep-brown-900">
-                        Microphone Not Available Here
+                        {t("micUnavailableTitle")}
                       </h3>
                       <p className="text-sm text-deep-brown-600 mt-1 max-w-xs mx-auto">
-                        Try our live Hinglish demo voice capture or type your note instead.
+                        {t("micUnavailableDesc")}
                       </p>
                     </div>
                     <div className="flex flex-col gap-2.5 max-w-xs mx-auto">
@@ -181,7 +184,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                         icon={<Sparkles className="w-4 h-4" />}
                         onClick={() => void simulateSampleCapture()}
                       >
-                        Run Sample Hinglish Demo
+                        {t("runSampleDemo")}
                       </Button>
                       <Button
                         variant="secondary"
@@ -192,7 +195,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                           onRequestTypeInstead();
                         }}
                       >
-                        Type Instead
+                        {t("typeInstead")}
                       </Button>
                     </div>
                   </div>
@@ -202,9 +205,10 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                       <span className="absolute inset-0 rounded-full bg-red-500/20 animate-mic-ripple" />
                       <button
                         type="button"
+                        disabled={!recorder.isRecording}
                         onClick={() => recorder.stopRecording()}
-                        aria-label="Stop recording"
-                        className="relative z-10 w-24 h-24 rounded-full bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-mic-active flex items-center justify-center active:scale-95 transition-transform"
+                        aria-label={t("doneSpeaking")}
+                        className="relative z-10 w-24 h-24 rounded-full bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-mic-active flex items-center justify-center active:scale-95 disabled:opacity-60 transition-transform"
                       >
                         <Square className="w-8 h-8 fill-white" />
                       </button>
@@ -221,17 +225,19 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
 
                     <div>
                       <p className="font-heading text-xl font-bold text-deep-brown-900">
-                        {recorder.countdownSec !== null
-                          ? `Stopping in ${recorder.countdownSec}...`
-                          : holdToTalk
-                            ? "Release mic when done speaking"
-                            : "Listening in any Indian language..."}
+                        {!recorder.isRecording
+                          ? t("waitingMicPermission")
+                          : recorder.countdownSec !== null
+                            ? t("stoppingIn", { sec: recorder.countdownSec })
+                            : holdToTalk
+                              ? t("releaseMic")
+                              : t("listeningAnyLang")}
                       </p>
                       <p className="text-sm text-deep-brown-500 mt-1 tabular-nums">
                         0:{String(recorder.elapsedSec).padStart(2, "0")} / 0:30
                       </p>
                       <p className="text-xs text-deep-brown-500 mt-2 italic">
-                        Try: "Aaj gas book kiya, Ravi ko 500 rupaye diye..."
+                        {t("voiceSamplePrompt")}
                       </p>
                     </div>
 
@@ -241,14 +247,15 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                         size="md"
                         onClick={handleClose}
                       >
-                        Cancel
+                        {t("cancel")}
                       </Button>
                       <Button
                         variant="primary"
                         size="md"
+                        disabled={!recorder.isRecording}
                         onClick={() => recorder.stopRecording()}
                       >
-                        Done Speaking
+                        {t("doneSpeaking")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -259,7 +266,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                           void simulateSampleCapture();
                         }}
                       >
-                        Demo Sample
+                        {t("demoSample")}
                       </Button>
                     </div>
                   </>
@@ -274,11 +281,9 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                 </div>
                 <div>
                   <h3 className="font-heading text-xl font-bold text-deep-brown-900">
-                    {phase === "uploading" ? "Sending voice note..." : "Munshi is writing your ledger..."}
+                    {phase === "uploading" ? t("sendingVoice") : t("munshiWriting")}
                   </h3>
-                  <p className="text-sm text-deep-brown-500 mt-1">
-                    Extracting amounts, dates, and family records
-                  </p>
+                  <p className="text-sm text-deep-brown-500 mt-1">{t("extractingHint")}</p>
                 </div>
               </div>
             )}
@@ -288,7 +293,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                 {/* What I heard */}
                 <div className="rounded-2xl bg-cream-200/70 border border-deep-brown-200/70 p-3.5">
                   <p className="text-[11px] uppercase tracking-wider font-semibold text-deep-brown-500">
-                    What I heard
+                    {t("whatIHeard")}
                   </p>
                   <p className="text-sm italic text-deep-brown-900 mt-1 leading-relaxed">
                     "{transcript}"
@@ -301,7 +306,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-saffron-800 flex items-center gap-1.5">
                         <Volume2 className="w-4 h-4" />
-                        Munshi Read-Back
+                        {t("munshiReadBack")}
                       </span>
                       {tts?.audioUrl && (
                         <button
@@ -316,12 +321,12 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                           {isPlaying && currentId === "voice-review" ? (
                             <>
                               <Pause className="w-3.5 h-3.5" />
-                              <span>Playing...</span>
+                              <span>{t("playing")}</span>
                             </>
                           ) : (
                             <>
                               <Volume2 className="w-3.5 h-3.5" />
-                              <span>Replay Voice</span>
+                              <span>{t("replayVoice")}</span>
                             </>
                           )}
                         </button>
@@ -335,7 +340,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-semibold uppercase tracking-wider text-deep-brown-500">
-                      Draft Ledger Items ({draftItems.filter((d) => d.included).length})
+                      {t("draftItemsTitle", { count: draftItems.filter((d) => d.included).length })}
                     </p>
                     <AuthorChip name={member?.name || "Amma"} compact />
                   </div>
@@ -350,9 +355,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 bg-cream-200/50 rounded-xl py-2 px-3">
-                  <p className="text-xs font-medium text-deep-brown-600">
-                    Say &ldquo;Yes&rdquo; / &ldquo;Haan&rdquo; / &ldquo;Aamaa&rdquo; / &ldquo;Avunu&rdquo; or edit by voice
-                  </p>
+                  <p className="text-xs font-medium text-deep-brown-600">{t("sayYesHint")}</p>
                   <button
                     type="button"
                     disabled={busyAction !== null}
@@ -364,7 +367,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                     className="inline-flex items-center gap-1 rounded-full bg-saffron-100 hover:bg-saffron-200 disabled:opacity-50 text-saffron-800 px-3 py-1 text-xs font-semibold shrink-0 transition-colors"
                   >
                     <Mic className="w-3.5 h-3.5" />
-                    <span>Reply by Voice</span>
+                    <span>{t("replyByVoice")}</span>
                   </button>
                 </div>
 
@@ -377,7 +380,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                     disabled={busyAction !== null}
                     onClick={() => void cancelDrafts()}
                   >
-                    {busyAction === "cancelling" ? "Cancelling..." : "Cancel"}
+                    {busyAction === "cancelling" ? t("cancelling") : t("cancel")}
                   </Button>
                   <Button
                     variant="forest"
@@ -389,8 +392,10 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                     onClick={handleSaveTap}
                   >
                     {busyAction === "saving"
-                      ? "Saving..."
-                      : `${draftItems.some((d) => d.included && d.targetEntry) ? "Update & Save" : "Save"} (${draftItems.filter((d) => d.included).length})`}
+                      ? t("saving")
+                      : draftItems.some((d) => d.included && d.targetEntry)
+                        ? t("updateAndSave", { count: draftItems.filter((d) => d.included).length })
+                        : t("saveCount", { count: draftItems.filter((d) => d.included).length })}
                   </Button>
                 </div>
               </div>
@@ -400,14 +405,16 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
               <div className="space-y-4">
                 <div className="rounded-2xl bg-cream-200/70 p-3.5 border border-deep-brown-200/60">
                   <p className="text-[11px] uppercase tracking-wider font-semibold text-deep-brown-500">
-                    Your Question
+                    {t("yourQuestion")}
                   </p>
                   <p className="text-sm font-medium text-deep-brown-900 mt-0.5">"{transcript}"</p>
                 </div>
 
                 <div className="ledger-paper rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-saffron-700">Munshi Answer</span>
+                    <span className="text-xs font-semibold text-saffron-700">
+                      {t("munshiAnswer")}
+                    </span>
                     {tts?.audioUrl && (
                       <button
                         type="button"
@@ -419,7 +426,9 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                         className="inline-flex items-center gap-1 rounded-full bg-saffron-50 px-3 py-1 text-xs font-semibold text-saffron-700 border border-saffron-200"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
-                        <span>{isPlaying && currentId === "voice-answer" ? "Playing..." : "Listen"}</span>
+                        <span>
+                          {isPlaying && currentId === "voice-answer" ? t("playing") : t("listen")}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -429,7 +438,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                 {citedEntries.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-semibold uppercase tracking-wider text-deep-brown-500">
-                      Cited Household Records
+                      {t("citedRecords")}
                     </p>
                     {citedEntries.map((entry) => (
                       <div
@@ -452,7 +461,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                 )}
 
                 <Button variant="primary" size="lg" className="w-full" onClick={handleClose}>
-                  Done
+                  {t("done")}
                 </Button>
               </div>
             )}
@@ -470,7 +479,7 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                       icon={<RotateCcw className="w-4 h-4" />}
                       onClick={() => void submitVoiceBlob(pendingAudioBlob, 3000)}
                     >
-                      Retry Upload
+                      {t("retryUpload")}
                     </Button>
                   ) : (
                     <Button
@@ -481,18 +490,19 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                         setPhase("recording");
                       }}
                     >
-                      Try Again
+                      {t("tryAgain")}
                     </Button>
                   )}
                   <Button
                     variant="secondary"
                     icon={<Keyboard className="w-4 h-4" />}
                     onClick={() => {
+                      const retryDraft = lastTypedText || transcript;
                       handleClose();
-                      onRequestTypeInstead();
+                      onRequestTypeInstead(retryDraft);
                     }}
                   >
-                    Type Instead
+                    {t("typeInstead")}
                   </Button>
                 </div>
               </div>

@@ -2,6 +2,7 @@ import { Loader2, Pause, Play, RefreshCw, Sun } from "lucide-react";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { Card } from "@/components/ui/Card";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
+import { useT } from "@/lib/i18n";
 import type { BriefingSummary } from "@/types/domain";
 
 interface BriefingCardProps {
@@ -17,6 +18,7 @@ export function BriefingCard({
   isGenerating = false,
   isLoading = false,
 }: BriefingCardProps) {
+  const { t } = useT();
   const { isPlaying, isLoading: isAudioLoading, currentId, playUrl, stop } = useAudioPlayer();
   const playingThis = isPlaying && currentId === "briefing-today";
   const loadingThis = isAudioLoading && currentId === "briefing-today";
@@ -34,7 +36,7 @@ export function BriefingCard({
   return (
     <Card variant="ledger" className="p-0 overflow-hidden">
       <div className="h-1 bg-gradient-saffron" />
-      <div className="p-4 space-y-3">
+      <div className="p-3.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
@@ -42,9 +44,9 @@ export function BriefingCard({
             </span>
             <div>
               <h2 className="font-heading text-base font-bold text-deep-brown-900 leading-tight">
-                Morning Briefing
+                {t("morningBriefing")}
               </h2>
-              <p className="text-[11px] text-deep-brown-500">Daily household summary</p>
+              <p className="text-[11px] text-deep-brown-500">{t("dailySummary")}</p>
             </div>
           </div>
 
@@ -53,10 +55,10 @@ export function BriefingCard({
             onClick={onGenerate}
             disabled={isGenerating}
             className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-deep-brown-600 hover:bg-cream-200 disabled:opacity-50 transition-colors"
-            title="Refresh briefing from current records"
+            title={t("generateBriefing")}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? "animate-spin" : ""}`} />
-            <span>{isGenerating ? "Updating..." : "Generate briefing"}</span>
+            <span>{isGenerating ? t("updating") : t("generateBriefing")}</span>
           </button>
         </div>
 
@@ -85,12 +87,12 @@ export function BriefingCard({
             </span>
             <span>
               {!hasAudio
-                ? "Audio unavailable"
+                ? t("audioUnavailable")
                 : loadingThis
-                  ? "Loading audio..."
+                  ? t("loadingAudio")
                   : playingThis
-                    ? "Playing briefing..."
-                    : "Listen to briefing"}
+                    ? t("playingBriefing")
+                    : t("listenBriefing")}
             </span>
           </button>
 

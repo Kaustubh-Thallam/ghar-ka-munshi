@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
+import { getCategoryLabel } from "@/components/common/CategoryIcon";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
+import { useT } from "@/lib/i18n";
 import type { EntryType, HouseholdEntry } from "@/types/domain";
 
 interface EntryFormModalProps {
@@ -20,18 +22,18 @@ interface EntryFormModalProps {
   }) => Promise<void> | void;
 }
 
-const ENTRY_TYPE_OPTIONS: { value: EntryType; label: string }[] = [
-  { value: "gas_booked", label: "Gas Booked" },
-  { value: "gas_delivered", label: "Gas Delivered" },
-  { value: "money_lent", label: "Money Lent" },
-  { value: "money_borrowed", label: "Money Borrowed" },
-  { value: "money_repayment", label: "Money Repayment" },
-  { value: "bill_due", label: "Bill Due" },
-  { value: "bill_paid", label: "Bill Paid" },
-  { value: "health_note", label: "Health Note" },
-  { value: "document_location", label: "Document Location" },
-  { value: "service_visit", label: "Service Visit" },
-  { value: "general_note", label: "General Note" },
+const ENTRY_TYPES: EntryType[] = [
+  "gas_booked",
+  "gas_delivered",
+  "money_lent",
+  "money_borrowed",
+  "money_repayment",
+  "bill_due",
+  "bill_paid",
+  "health_note",
+  "document_location",
+  "service_visit",
+  "general_note",
 ];
 
 export function EntryFormModal({
@@ -40,6 +42,7 @@ export function EntryFormModal({
   onClose,
   onSave,
 }: EntryFormModalProps) {
+  const { t } = useT();
   const [type, setType] = useState<EntryType>("general_note");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -104,12 +107,12 @@ export function EntryFormModal({
       onClose={() => {
         if (!saving) onClose();
       }}
-      title={editingEntry ? "Edit Ledger Record" : "Add New Ledger Record"}
+      title={editingEntry ? t("editRecordTitle") : t("addRecordTitle")}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="entry-type" className="block text-sm font-medium text-deep-brown-800">
-            Category
+            {t("categoryLabel")}
           </label>
           <select
             id="entry-type"
@@ -119,22 +122,20 @@ export function EntryFormModal({
             onChange={(e) => setType(e.target.value as EntryType)}
             className="w-full h-12 rounded-xl border border-deep-brown-200 bg-cream-50 px-3.5 text-deep-brown-900 disabled:opacity-60 focus:border-saffron-500 focus:bg-white"
           >
-            {ENTRY_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
+            {ENTRY_TYPES.map((entryType) => (
+              <option key={entryType} value={entryType}>
+                {getCategoryLabel(entryType, t)}
               </option>
             ))}
           </select>
           {editingEntry && (
-            <p className="text-[11px] text-deep-brown-500">
-              Record category cannot be changed after saving.
-            </p>
+            <p className="text-[11px] text-deep-brown-500">{t("categoryLockedHint")}</p>
           )}
         </div>
 
         <Input
-          label="Title"
-          placeholder="e.g., BESCOM Electricity Bill"
+          label={t("titleLabel")}
+          placeholder={t("titlePlaceholder")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           required
@@ -142,16 +143,16 @@ export function EntryFormModal({
 
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Amount (₹)"
+            label={t("amountLabel")}
             type="number"
             min="0"
-            placeholder="Optional"
+            placeholder={t("optionalPlaceholder")}
             value={amountRupees}
             onChange={(e) => setAmountRupees(e.target.value)}
           />
           <Input
-            label="Person / Biller"
-            placeholder="e.g., Ravi"
+            label={t("personBillerLabel")}
+            placeholder={t("personPlaceholder")}
             value={counterparty}
             onChange={(e) => setCounterparty(e.target.value)}
           />
@@ -159,13 +160,13 @@ export function EntryFormModal({
 
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Date"
+            label={t("dateLabel")}
             type="date"
             value={entryDate}
             onChange={(e) => setEntryDate(e.target.value)}
           />
           <Input
-            label="Due Date"
+            label={t("dueDateLabel")}
             type="date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
@@ -173,18 +174,18 @@ export function EntryFormModal({
         </div>
 
         <Input
-          label="Details / Notes"
-          placeholder="Where kept, instructions, or context"
+          label={t("detailsLabel")}
+          placeholder={t("detailsPlaceholder")}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
 
         <div className="flex items-center gap-2.5 pt-2">
           <Button type="button" variant="secondary" className="flex-1" disabled={saving} onClick={onClose}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button type="submit" variant="primary" className="flex-1" loading={saving}>
-            {saving ? "Saving..." : editingEntry ? "Save Changes" : "Add Record"}
+            {saving ? t("saving") : editingEntry ? t("saveChanges") : t("addRecord")}
           </Button>
         </div>
       </form>

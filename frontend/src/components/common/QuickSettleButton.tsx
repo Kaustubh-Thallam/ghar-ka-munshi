@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/Toast";
 import { useLedgerStore } from "@/hooks/stores/ledgerStore";
+import { useT } from "@/lib/i18n";
 import type { FamilyMember, HouseholdEntry } from "@/types/domain";
 
 export function canMutateEntry(
@@ -33,6 +34,7 @@ export function getQuickSettleAction(
 
 export function useQuickSettle() {
   const { markPaid, markSettled } = useLedgerStore();
+  const { t } = useT();
   const [settlingId, setSettlingId] = useState<string | null>(null);
   const lockRef = useRef<string | null>(null);
 
@@ -45,10 +47,10 @@ export function useQuickSettle() {
     try {
       if (action.mode === "paid") {
         await markPaid(entry.id);
-        toast({ message: `Marked "${entry.title}" as Paid`, variant: "success" });
+        toast({ message: t("markedPaidToast", { title: entry.title }), variant: "success" });
       } else {
         await markSettled(entry.id);
-        toast({ message: `Marked "${entry.title}" as Settled`, variant: "success" });
+        toast({ message: t("markedSettledToast", { title: entry.title }), variant: "success" });
       }
     } catch (err) {
       toast({
@@ -77,9 +79,11 @@ export function QuickSettleButton({
   loading,
   onSettle,
 }: QuickSettleButtonProps) {
+  const { t } = useT();
   if (!canMutate) return null;
   const action = getQuickSettleAction(entry);
   if (!action) return null;
+  const label = action.mode === "paid" ? t("markPaid") : t("markSettled");
 
   return (
     <button
@@ -99,7 +103,7 @@ export function QuickSettleButton({
       ) : (
         <CheckCircle2 className="w-3 h-3" />
       )}
-      <span>{loading ? "Saving..." : action.label}</span>
+      <span>{loading ? t("saving") : label}</span>
     </button>
   );
 }

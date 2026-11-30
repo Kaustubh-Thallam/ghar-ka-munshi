@@ -1,10 +1,11 @@
 import { memo } from "react";
 import { ArrowRight, Check, Pencil, RefreshCw } from "lucide-react";
-import { CATEGORY_META, CategoryIcon } from "@/components/common/CategoryIcon";
+import { CATEGORY_META, CategoryIcon, getCategoryLabel } from "@/components/common/CategoryIcon";
 import { DateLabel } from "@/components/common/DateLabel";
 import { Money } from "@/components/common/Money";
 import { Badge } from "@/components/ui/Badge";
 import { formatRupees } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import type { DraftItem } from "@/types/domain";
 
 interface DraftItemCardProps {
@@ -18,19 +19,20 @@ export const DraftItemCard = memo(function DraftItemCard({
   onToggle,
   onEdit,
 }: DraftItemCardProps) {
+  const { t } = useT();
   const meta = CATEGORY_META[item.type] || CATEGORY_META.general_note;
   const hasIncomplete = (item.missingFields?.length || 0) > 0;
   const target = item.targetEntry ?? null;
   const previousBalance =
     target?.outstandingMinor ?? target?.amountMinor ?? null;
 
-  const targetNextLabel =
+  const targetNextText =
     target?.nextStatus === "paid"
-      ? "Paid"
+      ? t("willUpdateToPaid")
       : target?.nextStatus === "partial" &&
           typeof target.nextOutstandingMinor === "number"
-        ? `Partial (${formatRupees(target.nextOutstandingMinor)} left)`
-        : "Settled (₹0 left)";
+        ? t("willUpdateToPartial", { amount: formatRupees(target.nextOutstandingMinor) })
+        : t("willUpdateToSettled");
 
   return (
     <div
@@ -59,12 +61,12 @@ export const DraftItemCard = memo(function DraftItemCard({
             <div>
               <div className="flex items-center gap-1.5 flex-wrap mb-1">
                 <Badge variant="classic" className="text-[10px]">
-                  {meta.label}
+                  {getCategoryLabel(item.type, t)}
                 </Badge>
                 {target && (
                   <Badge variant="warning" className="text-[10px]">
                     <RefreshCw className="w-2.5 h-2.5" />
-                    <span>Updates Existing Record</span>
+                    <span>{t("updatesExistingRecord")}</span>
                   </Badge>
                 )}
               </div>
@@ -83,7 +85,8 @@ export const DraftItemCard = memo(function DraftItemCard({
             <div className="mt-2 rounded-xl bg-amber-50/90 border border-amber-200 px-3 py-2 text-xs space-y-1">
               <div className="flex items-center justify-between gap-2 text-deep-brown-700">
                 <span className="font-medium truncate">
-                  Older record: <strong className="text-deep-brown-900">{target.title}</strong>
+                  {t("olderRecordPrefix")}{" "}
+                  <strong className="text-deep-brown-900">{target.title}</strong>
                 </span>
                 {previousBalance !== null && previousBalance > 0 && (
                   <span className="font-semibold text-deep-brown-800 shrink-0">
@@ -93,20 +96,20 @@ export const DraftItemCard = memo(function DraftItemCard({
               </div>
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-forest-green-900">
                 <ArrowRight className="w-3 h-3 shrink-0" />
-                <span>Will update record to: {targetNextLabel}</span>
+                <span>{targetNextText}</span>
               </div>
             </div>
           )}
 
           <div className="mt-2 flex items-center justify-between gap-2">
-            <DateLabel date={item.dueDate || item.entryDate} prefix={item.dueDate ? "Due:" : undefined} />
+            <DateLabel date={item.dueDate || item.entryDate} prefix={item.dueDate ? t("duePrefix") : undefined} />
             <button
               type="button"
               onClick={() => onEdit(item)}
               className="inline-flex items-center gap-1 text-xs font-medium text-saffron-600 hover:text-saffron-700 px-2 py-1 rounded-lg hover:bg-saffron-50"
             >
               <Pencil className="w-3.5 h-3.5" />
-              <span>Edit</span>
+              <span>{t("edit")}</span>
             </button>
           </div>
         </div>

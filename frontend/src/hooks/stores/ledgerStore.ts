@@ -59,6 +59,7 @@ interface LedgerState {
   restoreEntry: (id: string) => Promise<void>;
   undoLastBatch: () => Promise<{ undoneTitle: string; count: number }>;
   askLedger: (question: string, languageHint?: string) => Promise<AskMessage>;
+  recordAskMessage: (msg: AskMessage) => void;
   regenerateBriefing: () => Promise<BriefingSummary>;
 }
 
@@ -265,6 +266,12 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
       askHistory: [...state.askHistory, msg],
     }));
     return msg;
+  },
+
+  recordAskMessage: (msg) => {
+    set((state) => ({
+      askHistory: [...state.askHistory, msg],
+    }));
   },
 
   regenerateBriefing: async () => {
