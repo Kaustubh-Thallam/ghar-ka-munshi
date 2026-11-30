@@ -533,13 +533,34 @@ export const endpoints = {
     };
   },
 
+  getEntriesPage: async (params?: {
+    category?: string;
+    q?: string;
+    cursor?: string | null;
+    limit?: number;
+  }): Promise<{ items: HouseholdEntry[]; nextCursor: string | null }> => {
+    const query = new URLSearchParams();
+    if (params?.category && params.category !== "all") {
+      query.set("category", params.category === "notes" ? "general" : params.category);
+    }
+    if (params?.q) query.set("q", params.q);
+    if (params?.cursor) query.set("cursor", params.cursor);
+    query.set("limit", String(params?.limit ?? 30));
+    const qs = query.toString();
+    const res = await apiClient.getEnvelope<BackendEntryDTO[]>(`/entries${qs ? `?${qs}` : ""}`);
+    return {
+      items: res.data.map(mapEntry),
+      nextCursor: res.meta?.nextCursor ?? null,
+    };
+  },
+
   getEntries: async (params?: { category?: string; q?: string }): Promise<HouseholdEntry[]> => {
     const query = new URLSearchParams();
     if (params?.category && params.category !== "all") {
       query.set("category", params.category === "notes" ? "general" : params.category);
     }
     if (params?.q) query.set("q", params.q);
-    query.set("limit", "100");
+    query.set("limit", "30");
     const qs = query.toString();
     const rows = await apiClient.get<BackendEntryDTO[]>(`/entries${qs ? `?${qs}` : ""}`);
     return rows.map(mapEntry);

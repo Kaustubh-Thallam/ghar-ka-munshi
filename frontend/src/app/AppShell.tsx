@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { toast } from "@/components/ui/Toast";
 import { BookOpen, Home, MessageCircle, Settings, Users } from "lucide-react";
@@ -7,16 +7,37 @@ import { useVoiceStore } from "@/hooks/stores/voiceStore";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import { useVoiceTurn } from "@/hooks/useVoiceTurn";
 import { MicButton } from "@/features/voice/MicButton";
-import { TypeInsteadSheet } from "@/features/voice/TypeInsteadSheet";
-import { VoiceOverlay } from "@/features/voice/VoiceOverlay";
+
+const loadVoiceOverlay = () => import("@/features/voice/VoiceOverlay");
+const loadTypeInstead = () => import("@/features/voice/TypeInsteadSheet");
+
+const VoiceOverlay = lazy(() =>
+  loadVoiceOverlay().then((m) => ({ default: m.VoiceOverlay })),
+);
+const TypeInsteadSheet = lazy(() =>
+  loadTypeInstead().then((m) => ({ default: m.TypeInsteadSheet })),
+);
 
 export function AppShell() {
   const navigate = useNavigate();
   const { household, member } = useAuthStore();
+  const isVoiceOpen = useVoiceStore((s) => s.isOpen);
   const openOverlay = useVoiceStore((s) => s.openOverlay);
   const { stop, unlockAudio } = useAudioPlayer();
   const { submitTypedText } = useVoiceTurn();
   const [typeInsteadOpen, setTypeInsteadOpen] = useState(false);
+
+  useEffect(() => {
+    const warm = () => {
+      void loadVoiceOverlay();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm);
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = globalThis.setTimeout(warm, 800);
+    return () => globalThis.clearTimeout(timer);
+  }, []);
 
   const handleOpenMic = () => {
     if (member?.role === "viewer") {
@@ -123,16 +144,19 @@ export function AppShell() {
         </div>
       </nav>
 
-      <VoiceOverlay onRequestTypeInstead={() => setTypeInsteadOpen(true)} />
-
-      <TypeInsteadSheet
-        isOpen={typeInsteadOpen}
-        onClose={() => setTypeInsteadOpen(false)}
-        onSubmit={(text) => {
-          openOverlay("capture", "processing");
-          void submitTypedText(text);
-        }}
-      />
+      <Suspense fallback={null}>
+        {isVoiceOpen && <VoiceOverlay onRequestTypeInstead={() => setTypeInsteadOpen(true)} />}
+        {typeInsteadOpen && (
+          <TypeInsteadSheet
+            isOpen={typeInsteadOpen}
+            onClose={() => setTypeInsteadOpen(false)}
+            onSubmit={(text) => {
+              openOverlay("capture", "processing");
+              void submitTypedText(text);
+            }}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

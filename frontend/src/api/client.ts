@@ -78,7 +78,9 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   skipUnauthorizedHandler?: boolean;
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+const inflightGets = new Map<string, Promise<unknown>>();
+
+async function requestEnvelope<T>(path: string, options: RequestOptions = {}): Promise<ApiSuccess<T>> {
   const { body, timeoutMs = 15000, headers, onUnauthorized, skipUnauthorizedHandler, ...rest } = options;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -136,10 +138,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     }
 
     if (response.status === 204 || json === null) {
-      return undefined as T;
+      return { data: undefined as T };
     }
 
-    return (json as ApiSuccess<T>)?.data ?? (json as T);
+    if (typeof json === "object" && json !== null && "data" in json) {
+      return json as ApiSuccess<T>;
+    }
+    return { data: json as T };
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === "AbortError") {
@@ -151,11 +156,28 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 }
 
+function getDeduplicatedEnvelope<T>(path: string, options?: RequestOptions): Promise<ApiSuccess<T>> {
+  const key = `${getAuthToken() ?? "cookie"}:${path}`;
+  const existing = inflightGets.get(key) as Promise<ApiSuccess<T>> | undefined;
+  if (existing) {
+    return existing;
+  }
+  const req = requestEnvelope<T>(path, { ...options, method: "GET" }).finally(() => {
+    inflightGets.delete(key);
+  });
+  inflightGets.set(key, req);
+  return req;
+}
+
 export const apiClient = {
-  get: <T>(path: string, options?: RequestOptions) => request<T>(path, { ...options, method: "GET" }),
+  get: <T>(path: string, options?: RequestOptions) =>
+    getDeduplicatedEnvelope<T>(path, options).then((env) => env.data),
+  getEnvelope: <T>(path: string, options?: RequestOptions) =>
+    getDeduplicatedEnvelope<T>(path, options),
   post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
-    request<T>(path, { ...options, method: "POST", body }),
+    requestEnvelope<T>(path, { ...options, method: "POST", body }).then((env) => env.data),
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
-    request<T>(path, { ...options, method: "PATCH", body }),
-  delete: <T>(path: string, options?: RequestOptions) => request<T>(path, { ...options, method: "DELETE" }),
+    requestEnvelope<T>(path, { ...options, method: "PATCH", body }).then((env) => env.data),
+  delete: <T>(path: string, options?: RequestOptions) =>
+    requestEnvelope<T>(path, { ...options, method: "DELETE" }).then((env) => env.data),
 };

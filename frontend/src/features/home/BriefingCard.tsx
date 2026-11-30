@@ -1,4 +1,5 @@
 import { Pause, Play, RefreshCw, Sun } from "lucide-react";
+import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { Card } from "@/components/ui/Card";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import type { BriefingSummary } from "@/types/domain";
@@ -7,9 +8,15 @@ interface BriefingCardProps {
   briefing: BriefingSummary;
   onGenerate: () => void;
   isGenerating?: boolean;
+  isLoading?: boolean;
 }
 
-export function BriefingCard({ briefing, onGenerate, isGenerating = false }: BriefingCardProps) {
+export function BriefingCard({
+  briefing,
+  onGenerate,
+  isGenerating = false,
+  isLoading = false,
+}: BriefingCardProps) {
   const { isPlaying, currentId, playUrl, stop, unlockAudio } = useAudioPlayer();
   const playingThis = isPlaying && currentId === "briefing-today";
   const hasAudio = Boolean(briefing.tts?.audioUrl);
@@ -53,7 +60,11 @@ export function BriefingCard({ briefing, onGenerate, isGenerating = false }: Bri
           </button>
         </div>
 
-        <p className="text-sm text-deep-brown-800 leading-relaxed">{briefing.summaryText}</p>
+        {isLoading && briefing.id === "brf-initial" ? (
+          <LoadingSkeleton variant="text" count={2} />
+        ) : (
+          <p className="text-sm text-deep-brown-800 leading-relaxed">{briefing.summaryText}</p>
+        )}
 
         <div className="pt-1 flex items-center justify-between">
           <button

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Check, Pencil } from "lucide-react";
 import { CATEGORY_META, CategoryIcon } from "@/components/common/CategoryIcon";
 import { DateLabel } from "@/components/common/DateLabel";
@@ -11,7 +12,11 @@ interface DraftItemCardProps {
   onEdit: (item: DraftItem) => void;
 }
 
-export function DraftItemCard({ item, onToggle, onEdit }: DraftItemCardProps) {
+export const DraftItemCard = memo(function DraftItemCard({
+  item,
+  onToggle,
+  onEdit,
+}: DraftItemCardProps) {
   const meta = CATEGORY_META[item.type] || CATEGORY_META.general_note;
   const hasIncomplete = (item.missingFields?.length || 0) > 0;
 
@@ -69,5 +74,5 @@ export function DraftItemCard({ item, onToggle, onEdit }: DraftItemCardProps) {
       </div>
     </div>
   );
-}
+});
 

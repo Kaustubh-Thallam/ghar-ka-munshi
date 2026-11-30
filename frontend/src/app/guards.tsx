@@ -1,12 +1,14 @@
 import { Navigate, Outlet } from "react-router-dom";
+import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { useAuthStore } from "@/hooks/stores/authStore";
 
 export function RequireAuth() {
   const status = useAuthStore((s) => s.status);
   if (status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-cream-50 text-deep-brown-700 text-sm font-medium">
-        Loading your family ledger...
+      <div className="min-h-screen max-w-content mx-auto px-4 py-6 space-y-5">
+        <div className="h-12 rounded-2xl skeleton-shimmer" />
+        <LoadingSkeleton variant="card" count={4} />
       </div>
     );
   }

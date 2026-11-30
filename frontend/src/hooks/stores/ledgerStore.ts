@@ -16,13 +16,19 @@ const EMPTY_BRIEFING: BriefingSummary = {
   },
 };
 
+const DEFAULT_PAGE_SIZE = 30;
+let inflightRefresh: Promise<void> | null = null;
+
 interface LedgerState {
   entries: HouseholdEntry[];
+  nextCursor: string | null;
   askHistory: AskMessage[];
   briefing: BriefingSummary;
   isLoading: boolean;
+  isLoadingMore: boolean;
   hasLoaded: boolean;
   refreshLedger: () => Promise<void>;
+  loadMoreEntries: () => Promise<void>;
   resetLedger: () => void;
   addEntry: (entry: {
     type: EntryType;
@@ -56,98 +62,185 @@ interface LedgerState {
   regenerateBriefing: () => Promise<BriefingSummary>;
 }
 
-export const useLedgerStore = create<LedgerState>((set) => ({
+function syncBriefingBackground(set: (partial: Partial<LedgerState>) => void) {
+  void endpoints
+    .getBriefing()
+    .then((briefing) => set({ briefing }))
+    .catch(() => {});
+}
+
+export const useLedgerStore = create<LedgerState>((set, get) => ({
   entries: [],
+  nextCursor: null,
   askHistory: [],
   briefing: EMPTY_BRIEFING,
   isLoading: false,
+  isLoadingMore: false,
   hasLoaded: false,
 
-  refreshLedger: async () => {
+  refreshLedger: () => {
+    if (inflightRefresh) return inflightRefresh;
     set({ isLoading: true });
+    inflightRefresh = Promise.all([
+      endpoints.getEntriesPage({ limit: DEFAULT_PAGE_SIZE }),
+      endpoints.getBriefing(),
+    ])
+      .then(([page, briefing]) => {
+        set({
+          entries: page.items,
+          nextCursor: page.nextCursor,
+          briefing,
+          isLoading: false,
+          hasLoaded: true,
+        });
+      })
+      .catch(() => {
+        set({ isLoading: false });
+      })
+      .finally(() => {
+        inflightRefresh = null;
+      });
+    return inflightRefresh;
+  },
+
+  loadMoreEntries: async () => {
+    const { nextCursor, isLoadingMore } = get();
+    if (!nextCursor || isLoadingMore) return;
+    set({ isLoadingMore: true });
     try {
-      const [entries, briefing] = await Promise.all([
-        endpoints.getEntries(),
-        endpoints.getBriefing(),
-      ]);
-      set({ entries, briefing, isLoading: false, hasLoaded: true });
+      const page = await endpoints.getEntriesPage({
+        cursor: nextCursor,
+        limit: DEFAULT_PAGE_SIZE,
+      });
+      set((state) => {
+        const seen = new Set(state.entries.map((e) => e.id));
+        const appended = page.items.filter((item) => !seen.has(item.id));
+        return {
+          entries: [...state.entries, ...appended],
+          nextCursor: page.nextCursor,
+          isLoadingMore: false,
+        };
+      });
     } catch {
-      set({ isLoading: false });
+      set({ isLoadingMore: false });
     }
   },
 
-  resetLedger: () =>
+  resetLedger: () => {
+    inflightRefresh = null;
     set({
       entries: [],
+      nextCursor: null,
       askHistory: [],
       briefing: EMPTY_BRIEFING,
       isLoading: false,
+      isLoadingMore: false,
       hasLoaded: false,
-    }),
+    });
+  },
 
   addEntry: async (entry) => {
     const created = await endpoints.createEntry(entry);
-    const [entries, briefing] = await Promise.all([
-      endpoints.getEntries(),
-      endpoints.getBriefing(),
-    ]);
-    set({ entries, briefing, hasLoaded: true });
+    set((state) => ({
+      entries: [created, ...state.entries.filter((e) => e.id !== created.id)],
+      hasLoaded: true,
+    }));
+    syncBriefingBackground(set);
     return created;
   },
 
   updateEntry: async (id, patch) => {
-    const updated = await endpoints.updateEntry(id, patch);
-    const [entries, briefing] = await Promise.all([
-      endpoints.getEntries(),
-      endpoints.getBriefing(),
-    ]);
-    set({ entries, briefing });
-    return updated;
+    const prevEntries = get().entries;
+    set({
+      entries: prevEntries.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              ...patch,
+              status:
+                patch.status === "paid" || patch.status === "settled" || patch.status === "partial"
+                  ? patch.status
+                  : item.status,
+            }
+          : item,
+      ),
+    });
+    try {
+      const updated = await endpoints.updateEntry(id, patch);
+      set((state) => ({
+        entries: state.entries.map((item) => (item.id === id ? updated : item)),
+      }));
+      syncBriefingBackground(set);
+      return updated;
+    } catch (err) {
+      set({ entries: prevEntries });
+      throw err;
+    }
   },
 
   markPaid: async (id) => {
-    await endpoints.updateEntry(id, { status: "paid" });
-    const [entries, briefing] = await Promise.all([
-      endpoints.getEntries(),
-      endpoints.getBriefing(),
-    ]);
-    set({ entries, briefing });
+    const prevEntries = get().entries;
+    set({
+      entries: prevEntries.map((item) => (item.id === id ? { ...item, status: "paid" } : item)),
+    });
+    try {
+      const updated = await endpoints.updateEntry(id, { status: "paid" });
+      set((state) => ({
+        entries: state.entries.map((item) => (item.id === id ? updated : item)),
+      }));
+      syncBriefingBackground(set);
+    } catch (err) {
+      set({ entries: prevEntries });
+      throw err;
+    }
   },
 
   markSettled: async (id) => {
-    await endpoints.updateEntry(id, { status: "settled" });
-    const [entries, briefing] = await Promise.all([
-      endpoints.getEntries(),
-      endpoints.getBriefing(),
-    ]);
-    set({ entries, briefing });
+    const prevEntries = get().entries;
+    set({
+      entries: prevEntries.map((item) =>
+        item.id === id ? { ...item, status: "settled", outstandingMinor: 0 } : item,
+      ),
+    });
+    try {
+      const updated = await endpoints.updateEntry(id, { status: "settled" });
+      set((state) => ({
+        entries: state.entries.map((item) => (item.id === id ? updated : item)),
+      }));
+      syncBriefingBackground(set);
+    } catch (err) {
+      set({ entries: prevEntries });
+      throw err;
+    }
   },
 
   deleteEntry: async (id) => {
-    await endpoints.deleteEntry(id);
-    const [entries, briefing] = await Promise.all([
-      endpoints.getEntries(),
-      endpoints.getBriefing(),
-    ]);
-    set({ entries, briefing });
+    const prevEntries = get().entries;
+    set({ entries: prevEntries.filter((item) => item.id !== id) });
+    try {
+      await endpoints.deleteEntry(id);
+      syncBriefingBackground(set);
+    } catch (err) {
+      set({ entries: prevEntries });
+      throw err;
+    }
   },
 
   restoreEntry: async (id) => {
-    await endpoints.restoreEntry(id);
-    const [entries, briefing] = await Promise.all([
-      endpoints.getEntries(),
-      endpoints.getBriefing(),
-    ]);
-    set({ entries, briefing });
+    const restored = await endpoints.restoreEntry(id);
+    set((state) => ({
+      entries: [restored, ...state.entries.filter((item) => item.id !== restored.id)],
+    }));
+    syncBriefingBackground(set);
   },
 
   undoLastBatch: async () => {
     const undone = await endpoints.undoLastEntry();
-    const [entries, briefing] = await Promise.all([
-      endpoints.getEntries(),
-      endpoints.getBriefing(),
-    ]);
-    set({ entries, briefing });
+    const undoneIds = new Set(undone.entries.map((e) => e.id));
+    set((state) => ({
+      entries: state.entries.filter((e) => !undoneIds.has(e.id)),
+    }));
+    syncBriefingBackground(set);
     return {
       undoneTitle: undone.undoneTitle,
       count: undone.entries.length,

@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { AuthorChip } from "@/components/common/AuthorChip";
 import { CategoryIcon } from "@/components/common/CategoryIcon";
 import { DateLabel } from "@/components/common/DateLabel";
+import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { Money } from "@/components/common/Money";
 import { Card } from "@/components/ui/Card";
 import { toast } from "@/components/ui/Toast";
@@ -21,7 +22,8 @@ import { TodayStrip } from "./TodayStrip";
 export function HomePage() {
   const navigate = useNavigate();
   const { member } = useAuthStore();
-  const { entries, briefing, hasLoaded, refreshLedger, regenerateBriefing } = useLedgerStore();
+  const { entries, briefing, isLoading, hasLoaded, refreshLedger, regenerateBriefing } =
+    useLedgerStore();
   const openOverlay = useVoiceStore((s) => s.openOverlay);
   const { stop, unlockAudio } = useAudioPlayer();
   const { submitTypedText } = useVoiceTurn();
@@ -83,6 +85,7 @@ export function HomePage() {
       <BriefingCard
         briefing={briefing}
         isGenerating={generatingBriefing}
+        isLoading={isLoading && !hasLoaded}
         onGenerate={() => void handleRegenerateBriefing()}
       />
 
@@ -142,11 +145,11 @@ export function HomePage() {
         </div>
 
         <div className="space-y-2.5">
-          {recentEntries.length === 0 ? (
+          {isLoading && !hasLoaded ? (
+            <LoadingSkeleton variant="card" count={3} />
+          ) : recentEntries.length === 0 ? (
             <Card variant="ledger" className="p-5 text-center text-sm text-deep-brown-500">
-              {hasLoaded
-                ? "No household records yet. Tap the mic or Type instead to add your first note."
-                : "Loading recent records..."}
+              No household records yet. Tap the mic or Type instead to add your first note.
             </Card>
           ) : (
             recentEntries.map((entry) => (

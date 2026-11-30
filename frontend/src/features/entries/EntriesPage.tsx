@@ -8,11 +8,13 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import { endpoints } from "@/api/endpoints";
 import { AuthorChip } from "@/components/common/AuthorChip";
 import { CATEGORY_META, CategoryIcon } from "@/components/common/CategoryIcon";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DateLabel } from "@/components/common/DateLabel";
 import { EmptyState } from "@/components/common/EmptyState";
+import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { Money } from "@/components/common/Money";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -54,8 +56,12 @@ export function EntriesPage() {
 
   const {
     entries,
+    nextCursor,
+    isLoading,
+    isLoadingMore,
     hasLoaded,
     refreshLedger,
+    loadMoreEntries,
     addEntry,
     updateEntry,
     markPaid,
@@ -75,16 +81,28 @@ export function EntriesPage() {
   );
   const [rawSearch, setRawSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [remoteSearchItems, setRemoteSearchItems] = useState<HouseholdEntry[] | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<HouseholdEntry | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<HouseholdEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<HouseholdEntry | null>(null);
 
-  // 300ms search debounce per build plan
+  // 300ms search debounce + server search fallback when ledger spans multiple pages
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearchQuery(rawSearch.trim().toLowerCase()), 300);
+    const trimmed = rawSearch.trim().toLowerCase();
+    const timer = window.setTimeout(() => {
+      setSearchQuery(trimmed);
+      if (!trimmed || !nextCursor || trimmed.length < 2) {
+        setRemoteSearchItems(null);
+        return;
+      }
+      void endpoints
+        .getEntriesPage({ q: trimmed, limit: 30 })
+        .then((page) => setRemoteSearchItems(page.items))
+        .catch(() => setRemoteSearchItems(null));
+    }, 300);
     return () => window.clearTimeout(timer);
-  }, [rawSearch]);
+  }, [rawSearch, nextCursor]);
 
   useEffect(() => {
     if (highlightId) {
@@ -111,11 +129,12 @@ export function EntriesPage() {
   }, [entries]);
 
   const filteredEntries = useMemo(() => {
-    return entries.filter((entry) => {
+    const sourceEntries = remoteSearchItems ?? entries;
+    return sourceEntries.filter((entry) => {
       if (activeTab !== "all" && getEntryCategoryTab(entry.type) !== activeTab) {
         return false;
       }
-      if (!searchQuery) return true;
+      if (!searchQuery || remoteSearchItems) return true;
       return (
         entry.title.toLowerCase().includes(searchQuery) ||
         (entry.description && entry.description.toLowerCase().includes(searchQuery)) ||
@@ -123,7 +142,7 @@ export function EntriesPage() {
         entry.addedByName.toLowerCase().includes(searchQuery)
       );
     });
-  }, [entries, activeTab, searchQuery]);
+  }, [entries, remoteSearchItems, activeTab, searchQuery]);
 
   const groupedEntries = useMemo(() => {
     const map = new Map<DateGroupLabel, HouseholdEntry[]>();
@@ -240,7 +259,9 @@ export function EntriesPage() {
       </div>
 
       {/* Grouped Entries List */}
-      {groupedEntries.length === 0 ? (
+      {isLoading && !hasLoaded ? (
+        <LoadingSkeleton variant="card" count={4} />
+      ) : groupedEntries.length === 0 ? (
         <EmptyState
           icon={BookOpen}
           title="No matching records"
@@ -341,6 +362,19 @@ export function EntriesPage() {
               </div>
             </section>
           ))}
+
+          {nextCursor && !remoteSearchItems && (
+            <div className="pt-2 flex justify-center">
+              <Button
+                variant="secondary"
+                size="md"
+                disabled={isLoadingMore}
+                onClick={() => void loadMoreEntries()}
+              >
+                {isLoadingMore ? "Loading more..." : "Load more records"}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

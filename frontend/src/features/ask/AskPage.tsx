@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ArrowUp, Loader2, MessageCircle, Pause, Volume2 } from "lucide-react";
+import { ArrowUp, MessageCircle, Pause, Volume2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AuthorChip } from "@/components/common/AuthorChip";
 import { CategoryIcon } from "@/components/common/CategoryIcon";
 import { EmptyState } from "@/components/common/EmptyState";
+import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { Money } from "@/components/common/Money";
 import { Card } from "@/components/ui/Card";
 import { toast } from "@/components/ui/Toast";
@@ -125,12 +126,7 @@ export function AskPage() {
         </div>
       </Card>
 
-      {asking && (
-        <Card variant="ledger" className="p-4 flex items-center gap-3 text-sm text-deep-brown-700">
-          <Loader2 className="w-4 h-4 animate-spin text-saffron-600 shrink-0" />
-          <span>Checking your household ledger...</span>
-        </Card>
-      )}
+      {asking && <LoadingSkeleton variant="card" count={1} />}
 
       {askHistory.length === 0 && !asking ? (
         <EmptyState
