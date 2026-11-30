@@ -1,4 +1,4 @@
-import { Pause, Play, RefreshCw, Sun } from "lucide-react";
+import { Loader2, Pause, Play, RefreshCw, Sun } from "lucide-react";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { Card } from "@/components/ui/Card";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
@@ -17,13 +17,13 @@ export function BriefingCard({
   isGenerating = false,
   isLoading = false,
 }: BriefingCardProps) {
-  const { isPlaying, currentId, playUrl, stop, unlockAudio } = useAudioPlayer();
+  const { isPlaying, isLoading: isAudioLoading, currentId, playUrl, stop } = useAudioPlayer();
   const playingThis = isPlaying && currentId === "briefing-today";
+  const loadingThis = isAudioLoading && currentId === "briefing-today";
   const hasAudio = Boolean(briefing.tts?.audioUrl);
 
   const handleTogglePlay = () => {
-    if (!hasAudio) return;
-    unlockAudio();
+    if (!hasAudio || loadingThis) return;
     if (playingThis) {
       stop();
     } else {
@@ -70,18 +70,27 @@ export function BriefingCard({
           <button
             type="button"
             onClick={handleTogglePlay}
-            disabled={!hasAudio}
+            disabled={!hasAudio || loadingThis}
+            aria-busy={loadingThis}
             className="inline-flex items-center gap-2.5 rounded-full bg-deep-brown-900 hover:bg-deep-brown-800 disabled:opacity-50 text-cream-50 pl-2 pr-4 py-1.5 text-xs font-semibold shadow-card-sm transition-colors"
           >
             <span className="w-7 h-7 rounded-full bg-gradient-saffron text-white flex items-center justify-center">
-              {playingThis ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
+              {loadingThis ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : playingThis ? (
+                <Pause className="w-3.5 h-3.5" />
+              ) : (
+                <Play className="w-3.5 h-3.5 ml-0.5" />
+              )}
             </span>
             <span>
               {!hasAudio
                 ? "Audio unavailable"
-                : playingThis
-                  ? "Playing briefing..."
-                  : "Listen to briefing"}
+                : loadingThis
+                  ? "Loading audio..."
+                  : playingThis
+                    ? "Playing briefing..."
+                    : "Listen to briefing"}
             </span>
           </button>
 

@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "@/components/ui/Toast";
 
 interface AudioContextValue {
   isPlaying: boolean;
+  isLoading: boolean;
   currentId: string | null;
   playbackRate: 0.85 | 1;
   autoplayBlocked: boolean;
@@ -19,8 +21,9 @@ const SILENT_WAV =
 
 export function AudioProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const demoTimerRef = useRef<number | null>(null);
+  const playSeqRef = useRef(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [playbackRate, setPlaybackRate] = useState<0.85 | 1>(1);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
@@ -28,46 +31,55 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const audio = new Audio();
     audio.preload = "auto";
+    audio.onplaying = () => {
+      setIsLoading(false);
+      setIsPlaying(true);
+    };
     audio.onended = () => {
+      setIsLoading(false);
       setIsPlaying(false);
       setCurrentId(null);
     };
     audio.onerror = () => {
+      if (!audio.getAttribute("src")) return;
+      setIsLoading(false);
       setIsPlaying(false);
       setCurrentId(null);
+      toast({ message: "Could not load voice audio. Please try again.", variant: "error" });
     };
     audioRef.current = audio;
 
     return () => {
+      playSeqRef.current += 1;
       audio.pause();
-      audio.src = "";
-      if (demoTimerRef.current) window.clearTimeout(demoTimerRef.current);
+      audio.removeAttribute("src");
+      audio.load();
     };
   }, []);
 
   const stop = useCallback(() => {
-    if (demoTimerRef.current) {
-      window.clearTimeout(demoTimerRef.current);
-      demoTimerRef.current = null;
-    }
+    playSeqRef.current += 1;
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
-      audio.currentTime = 0;
+      audio.removeAttribute("src");
+      audio.load();
     }
+    setIsLoading(false);
     setIsPlaying(false);
     setCurrentId(null);
   }, []);
 
   const unlockAudio = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
+    // Use an ephemeral element so unlocking autoplay never pauses or interrupts active playback
     try {
-      audio.src = SILENT_WAV;
-      const p = audio.play();
+      const unlocker = new Audio(SILENT_WAV);
+      unlocker.volume = 0;
+      const p = unlocker.play();
       if (p) {
         p.then(() => {
-          audio.pause();
+          unlocker.pause();
+          unlocker.removeAttribute("src");
           setAutoplayBlocked(false);
         }).catch(() => {
           // Ignore unlock failure before interaction
@@ -89,18 +101,29 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
       const audio = audioRef.current;
       if (!audio) return;
+      const seq = ++playSeqRef.current;
+      setCurrentId(id);
+      setIsLoading(true);
       audio.src = url;
       audio.playbackRate = playbackRate;
-      setCurrentId(id);
+      audio.load();
 
       try {
         await audio.play();
+        if (seq !== playSeqRef.current) return;
+        setIsLoading(false);
         setIsPlaying(true);
       } catch (err) {
+        if (seq !== playSeqRef.current) return;
+        setIsLoading(false);
+        setIsPlaying(false);
+        setCurrentId(null);
         if (err instanceof DOMException && err.name === "NotAllowedError") {
           setAutoplayBlocked(true);
+          toast({ message: "Tap Listen to play voice audio.", variant: "info" });
+        } else if (!(err instanceof DOMException && err.name === "AbortError")) {
+          toast({ message: "Could not play voice audio. Please try again.", variant: "error" });
         }
-        setIsPlaying(false);
       }
     },
     [playbackRate, stop],
@@ -120,6 +143,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     <AudioPlayerContext.Provider
       value={{
         isPlaying,
+        isLoading,
         currentId,
         playbackRate,
         autoplayBlocked,

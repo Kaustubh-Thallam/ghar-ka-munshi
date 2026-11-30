@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { apiClient, setAuthToken } from "./client";
+import { API_BASE, apiClient, setAuthToken } from "./client";
 import type {
   BriefingSummary,
   DraftItem,
@@ -130,9 +130,11 @@ type BackendVoiceTurnResult = {
 
 function mapTts(dto: BackendTtsDTO | null | undefined): TtsAsset | null {
   if (!dto) return null;
+  const ttsPathMatch = dto.url.match(/\/tts\/[^?#]+\/audio(?:\?.*)?$/);
+  const resolvedUrl = ttsPathMatch ? `${API_BASE}${ttsPathMatch[0]}` : dto.url;
   return {
     id: dto.id,
-    audioUrl: dto.url,
+    audioUrl: resolvedUrl,
     languageCode: dto.language,
   };
 }

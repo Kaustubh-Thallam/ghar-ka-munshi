@@ -6,7 +6,7 @@ function normalizeApiBase(raw: string | undefined): string {
   return trimmed.endsWith("/api/v1") ? trimmed : `${trimmed}/api/v1`;
 }
 
-const API_BASE = normalizeApiBase(import.meta.env.VITE_API_BASE_URL);
+export const API_BASE = normalizeApiBase(import.meta.env.VITE_API_BASE_URL);
 const IS_CROSS_ORIGIN_API = /^https?:\/\//i.test(API_BASE);
 const SESSION_TOKEN_KEY = "gkm-session-token";
 
