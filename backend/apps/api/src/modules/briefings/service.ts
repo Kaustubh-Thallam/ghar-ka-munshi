@@ -107,6 +107,7 @@ export function getBriefingService(deps: AppDeps): BriefingService {
         now,
         timeZone,
         gasCycleDays,
+        language,
       });
 
       const tts = await synthesizeAndCacheTts(deps, {

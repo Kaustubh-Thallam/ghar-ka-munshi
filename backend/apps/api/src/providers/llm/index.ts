@@ -32,6 +32,7 @@ export interface ComposeAskInput {
   language: string;
   todayIso: string;
   entries: AskRetrievedEntry[];
+  faqContext?: string | null;
 }
 
 export interface LlmProvider {

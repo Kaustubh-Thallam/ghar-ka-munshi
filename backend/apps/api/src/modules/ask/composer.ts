@@ -9,7 +9,40 @@ import type { AuthContext } from '../../plugins/auth.js';
 import { requireDb } from '../households/service.js';
 import { synthesizeAndCacheTts } from '../tts/service.js';
 import { executeAskQuery } from './executor.js';
+import { APP_FAQ_CONTEXT, getLocalizedFaqAnswer } from './faq.js';
+import { classifyAskSecurityAndScope, getSecurityRefusalText } from './guard.js';
 import { planAskQuery } from './planner.js';
+
+async function buildStaticGroundedAnswer(params: {
+  deps: AppDeps;
+  householdId: string;
+  question: string;
+  language: string;
+  answerText: string;
+}): Promise<AnswerDTO> {
+  const tts = await synthesizeAndCacheTts(params.deps, {
+    householdId: params.householdId,
+    text: params.answerText,
+    language: params.language,
+  });
+
+  return {
+    questionText: params.question,
+    answerText: params.answerText,
+    language: params.language,
+    citedEntries: [],
+    grounded: true,
+    tts,
+  };
+}
+
+function answerFaqSafely(params: {
+  question: string;
+  language: string;
+}): string {
+  // Localized FAQ answers for primary app languages ensure instant zero-hallucination guidance
+  return getLocalizedFaqAnswer(params.question, params.language);
+}
 
 export async function answerHouseholdQuestion(
   deps: AppDeps,
@@ -22,7 +55,7 @@ export async function answerHouseholdQuestion(
 
   const [[hhRow], [memberRow]] = await Promise.all([
     db
-      .select({ timezone: households.timezone })
+      .select({ name: households.name, timezone: households.timezone })
       .from(households)
       .where(and(eq(households.id, ctx.householdId), isNull(households.deletedAt)))
       .limit(1),
@@ -50,6 +83,54 @@ export async function answerHouseholdQuestion(
     transcript: input.question,
   });
 
+  const guardDecision = classifyAskSecurityAndScope({
+    question: input.question,
+    householdName: hhRow?.name ?? '',
+  });
+
+  if (guardDecision === 'cross_tenant_blocked' || guardDecision === 'out_of_scope') {
+    return buildStaticGroundedAnswer({
+      deps,
+      householdId: ctx.householdId,
+      question: input.question,
+      language,
+      answerText: getSecurityRefusalText(guardDecision, language),
+    });
+  }
+
+  if (guardDecision === 'app_faq') {
+    let faqAnswer = answerFaqSafely({ question: input.question, language });
+    if (
+      !deps.env.USE_FAKE_PROVIDERS &&
+      language !== 'en-IN' &&
+      language !== 'hi-IN' &&
+      language !== 'te-IN' &&
+      language !== 'ta-IN'
+    ) {
+      try {
+        const composedFaq = await deps.llmProvider.composeAskAnswer({
+          question: input.question,
+          language,
+          todayIso,
+          entries: [],
+          faqContext: APP_FAQ_CONTEXT,
+        });
+        if (composedFaq.answerText.trim()) {
+          faqAnswer = composedFaq.answerText.trim();
+        }
+      } catch {
+        // Fall back to deterministic FAQ answer if LLM fails
+      }
+    }
+    return buildStaticGroundedAnswer({
+      deps,
+      householdId: ctx.householdId,
+      question: input.question,
+      language,
+      answerText: faqAnswer,
+    });
+  }
+
   const plan = await planAskQuery({
     llmProvider: deps.llmProvider,
     question: input.question,
@@ -57,6 +138,59 @@ export async function answerHouseholdQuestion(
     timeZone,
     languageHint: language,
   });
+
+  if (plan.queryKind === 'other_household_blocked') {
+    return buildStaticGroundedAnswer({
+      deps,
+      householdId: ctx.householdId,
+      question: input.question,
+      language,
+      answerText: getSecurityRefusalText('cross_tenant_blocked', language),
+    });
+  }
+
+  if (plan.queryKind === 'out_of_scope') {
+    return buildStaticGroundedAnswer({
+      deps,
+      householdId: ctx.householdId,
+      question: input.question,
+      language,
+      answerText: getSecurityRefusalText('out_of_scope', language),
+    });
+  }
+
+  if (plan.queryKind === 'app_faq') {
+    let faqAnswer = answerFaqSafely({ question: input.question, language });
+    if (
+      !deps.env.USE_FAKE_PROVIDERS &&
+      language !== 'en-IN' &&
+      language !== 'hi-IN' &&
+      language !== 'te-IN' &&
+      language !== 'ta-IN'
+    ) {
+      try {
+        const composedFaq = await deps.llmProvider.composeAskAnswer({
+          question: input.question,
+          language,
+          todayIso,
+          entries: [],
+          faqContext: APP_FAQ_CONTEXT,
+        });
+        if (composedFaq.answerText.trim()) {
+          faqAnswer = composedFaq.answerText.trim();
+        }
+      } catch {
+        // Fall back safely
+      }
+    }
+    return buildStaticGroundedAnswer({
+      deps,
+      householdId: ctx.householdId,
+      question: input.question,
+      language,
+      answerText: faqAnswer,
+    });
+  }
 
   const retrievedEntries = await executeAskQuery({
     db,

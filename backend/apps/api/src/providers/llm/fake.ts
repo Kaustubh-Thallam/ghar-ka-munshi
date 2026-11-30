@@ -4,6 +4,8 @@ import type {
   LlmTurnOutput,
   QueryPlan,
 } from '@gkm/shared';
+import { getLocalizedFaqAnswer } from '../../modules/ask/faq.js';
+import { classifyAskSecurityAndScope, getSecurityRefusalText } from '../../modules/ask/guard.js';
 import type {
   ComposeAskInput,
   ExtractTurnInput,
@@ -150,11 +152,15 @@ export function createFakeLlmProvider(): LlmProvider {
         }
       }
 
+      const securityScope = classifyAskSecurityAndScope({ question: text });
       const looksLikeQuestion =
         input.mode === 'ask' ||
         (input.mode === 'auto' &&
           (text.endsWith('?') ||
-            /^(who|when|what|where|how|kis|kab|kya|kitna|kaun)\b/i.test(lower)));
+            /^(who|when|what|where|how|can|could|does|do|is|are|why|which|tell|help|explain|show|kis|kab|kya|kitna|kaun|kaise|kahan|kyu|ela|eppadi|yenu|kemon)\b/i.test(
+              lower,
+            ) ||
+            securityScope !== 'ledger'));
 
       if (looksLikeQuestion) {
         return {
@@ -399,6 +405,50 @@ export function createFakeLlmProvider(): LlmProvider {
 
     async planAskQuery(input: PlanAskInput): Promise<QueryPlan> {
       const lower = input.question.toLowerCase();
+      const scope = classifyAskSecurityAndScope({ question: input.question });
+
+      if (scope === 'cross_tenant_blocked') {
+        return {
+          queryKind: 'other_household_blocked',
+          types: null,
+          categories: null,
+          statuses: null,
+          contactName: null,
+          searchTerms: null,
+          dateFrom: null,
+          dateTo: null,
+          includeDeleted: false,
+          limit: 1,
+        };
+      }
+      if (scope === 'out_of_scope') {
+        return {
+          queryKind: 'out_of_scope',
+          types: null,
+          categories: null,
+          statuses: null,
+          contactName: null,
+          searchTerms: null,
+          dateFrom: null,
+          dateTo: null,
+          includeDeleted: false,
+          limit: 1,
+        };
+      }
+      if (scope === 'app_faq') {
+        return {
+          queryKind: 'app_faq',
+          types: null,
+          categories: null,
+          statuses: null,
+          contactName: null,
+          searchTerms: null,
+          dateFrom: null,
+          dateTo: null,
+          includeDeleted: false,
+          limit: 1,
+        };
+      }
 
       if (
         lower.includes('owe us') ||
@@ -483,10 +533,25 @@ export function createFakeLlmProvider(): LlmProvider {
     },
 
     async composeAskAnswer(input: ComposeAskInput): Promise<AskComposerOutput> {
+      if (input.faqContext) {
+        return {
+          answerText: getLocalizedFaqAnswer(input.question, input.language),
+          citedEntryIds: [],
+        };
+      }
+
       if (input.question.includes('__FAKE_UNGROUNDED_ASK__')) {
         return {
           answerText: 'Ravi owes 99999 rupees on 2099-01-01.',
           citedEntryIds: ['00000000-0000-4000-8000-000000000999'],
+        };
+      }
+
+      const scope = classifyAskSecurityAndScope({ question: input.question });
+      if (scope === 'cross_tenant_blocked' || scope === 'out_of_scope') {
+        return {
+          answerText: getSecurityRefusalText(scope, input.language),
+          citedEntryIds: [],
         };
       }
 

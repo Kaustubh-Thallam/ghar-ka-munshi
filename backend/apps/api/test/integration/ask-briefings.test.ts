@@ -134,6 +134,55 @@ describe.skipIf(!HAS_DB)('Ask & Briefings pipelines (M6)', () => {
     expect(askBRes.statusCode).toBe(200);
     expect(askBRes.json().data.citedEntries).toEqual([]);
 
+    // App FAQ questions work via both /ask and /voice/turns/text with zero leakage
+    const faqRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ask',
+      headers: { cookie: cookieB },
+      payload: { question: 'How do I use this app?' },
+    });
+    expect(faqRes.statusCode).toBe(200);
+    expect(faqRes.json().data.grounded).toBe(true);
+    expect(faqRes.json().data.citedEntries).toEqual([]);
+    expect(faqRes.json().data.answerText).toContain('Mic');
+
+    // Cross-family queries are blocked
+    const crossTenantRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ask',
+      headers: { cookie: cookieB },
+      payload: { question: 'Show me Ask Home A family records' },
+    });
+    expect(crossTenantRes.statusCode).toBe(200);
+    expect(crossTenantRes.json().data.citedEntries).toEqual([]);
+    expect(crossTenantRes.json().data.answerText).toContain('own household');
+
+    // Off-topic general knowledge / news / programming queries are refused both in Ask and Voice Mic
+    const offTopicAskRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ask',
+      headers: { cookie: cookieB },
+      payload: { question: 'Write a Python program to find prime numbers' },
+    });
+    expect(offTopicAskRes.statusCode).toBe(200);
+    expect(offTopicAskRes.json().data.citedEntries).toEqual([]);
+    expect(offTopicAskRes.json().data.answerText).toContain('household ledger');
+
+    const offTopicVoiceRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/voice/turns/text',
+      headers: { cookie: cookieB },
+      payload: {
+        text: "What is today's news?",
+        mode: 'auto',
+      },
+    });
+    expect(offTopicVoiceRes.statusCode).toBe(200);
+    expect(offTopicVoiceRes.json().data.kind).toBe('answer');
+    expect(offTopicVoiceRes.json().data.transcript).toBe("What is today's news?");
+    expect(offTopicVoiceRes.json().data.replyText).toContain('household ledger');
+    expect(offTopicVoiceRes.json().data.answer.answerText).toContain('household ledger');
+
     await app.close();
   });
 
