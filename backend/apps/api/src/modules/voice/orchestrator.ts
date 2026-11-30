@@ -20,6 +20,11 @@ import {
   normalizeLlmItemsToCaptureItems,
 } from '../captures/extraction.js';
 import {
+  attachMatchedTargets,
+  fetchOpenObligations,
+  toPromptOpenObligations,
+} from '../captures/matcher.js';
+import {
   cancelCapture,
   confirmCapture,
   createPendingCapture,
@@ -98,7 +103,7 @@ export async function processVoiceTurn(
   const turnId = uuidv7();
   const transcript = input.text.trim();
 
-  const [[hhRow], [memberRow]] = await Promise.all([
+  const [[hhRow], [memberRow], openRows] = await Promise.all([
     db
       .select({ timezone: households.timezone })
       .from(households)
@@ -115,6 +120,7 @@ export async function processVoiceTurn(
         ),
       )
       .limit(1),
+    fetchOpenObligations(db, ctx.householdId),
   ]);
 
   const timeZone = hhRow?.timezone ?? deps.env.DEFAULT_TIMEZONE;
@@ -180,6 +186,7 @@ export async function processVoiceTurn(
     timeZone,
     mode: input.context.mode,
     activeCapture,
+    openObligations: toPromptOpenObligations(openRows),
   });
 
   const resolvedLanguage = resolveReplyLanguage({
@@ -220,9 +227,14 @@ export async function processVoiceTurn(
   }
 
   if (activeCapture && llmTurn.intent === 'correct') {
-    const correctedItems = applyLlmCorrectionToItems({
-      existingItems: activeCapture.items,
-      correction: llmTurn,
+    const correctedItems = attachMatchedTargets({
+      items: applyLlmCorrectionToItems({
+        existingItems: activeCapture.items,
+        correction: llmTurn,
+      }),
+      openRows,
+      transcript: activeCapture.transcript,
+      targetIdOverrides: activeCapture.items.map((i) => i.targetEntry?.entryId ?? undefined),
     });
     const readBackText = buildVerifiedReadBackText(null, correctedItems);
     const updatedCapture = await updateCaptureItems(
@@ -310,10 +322,15 @@ export async function processVoiceTurn(
   }
 
   if (llmTurn.intent === 'capture' && llmTurn.items.length > 0) {
-    const items = normalizeLlmItemsToCaptureItems({
+    const normalizedItems = normalizeLlmItemsToCaptureItems({
       items: llmTurn.items,
       now,
       timeZone,
+    });
+    const items = attachMatchedTargets({
+      items: normalizedItems,
+      openRows,
+      transcript,
     });
     const readBackText = buildVerifiedReadBackText(
       llmTurn.readBackInUserLanguage,

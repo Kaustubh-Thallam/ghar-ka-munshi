@@ -6,6 +6,7 @@ import type {
 } from '@gkm/shared';
 import type { ServerEnv } from '../../config/env.js';
 import type { AskRetrievedEntry } from '../../domain/guardrails.js';
+import type { PromptOpenObligation } from '../../modules/captures/matcher.js';
 import { createFakeLlmProvider } from './fake.js';
 import { createGroqLlmProvider } from './groq.js';
 
@@ -16,6 +17,7 @@ export interface ExtractTurnInput {
   timeZone: string;
   mode: 'auto' | 'capture' | 'ask';
   activeCapture?: CaptureDTO | null;
+  openObligations?: readonly PromptOpenObligation[];
 }
 
 export interface PlanAskInput {

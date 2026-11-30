@@ -9,7 +9,7 @@ import type {
 } from '@gkm/shared';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
-import { captures } from '../../db/schema.js';
+import { captures, entries } from '../../db/schema.js';
 import { requiresLargeAmountAck } from '../../domain/amounts.js';
 import {
   buildSearchText,
@@ -22,6 +22,7 @@ import { AppError } from '../../lib/errors.js';
 import type { AuthContext } from '../../plugins/auth.js';
 import { toEntryDTO } from '../entries/dto.js';
 import {
+  findEntryById,
   getHouseholdTimezone,
   insertEntryRow,
 } from '../entries/repository.js';
@@ -32,6 +33,7 @@ import {
   buildVerifiedReadBackText,
   normalizePatchedCaptureItems,
 } from './extraction.js';
+import { attachMatchedTargets, fetchOpenObligations } from './matcher.js';
 
 const CAPTURE_TTL_MS = 15 * 60 * 1000;
 
@@ -194,11 +196,19 @@ export async function patchCapture(
     throw new AppError('CAPTURE_EXPIRED', 'Capture has expired');
   }
 
-  const timeZone = await getHouseholdTimezone(db, ctx.householdId);
-  const normalizedItems = normalizePatchedCaptureItems({
-    items: input.items,
-    now,
-    timeZone,
+  const [timeZone, openRows] = await Promise.all([
+    getHouseholdTimezone(db, ctx.householdId),
+    fetchOpenObligations(db, ctx.householdId),
+  ]);
+  const normalizedItems = attachMatchedTargets({
+    items: normalizePatchedCaptureItems({
+      items: input.items,
+      now,
+      timeZone,
+    }),
+    openRows,
+    transcript: existing.transcript,
+    targetIdOverrides: input.items.map((it) => it.targetEntryId),
   });
   const readBackText = buildVerifiedReadBackText(null, normalizedItems);
 
@@ -302,6 +312,63 @@ export async function confirmCapture(
 
     const createdEntries: EntryDTO[] = [];
     for (const item of includedItems) {
+      if (
+        item.type === 'bill_paid' &&
+        item.targetEntry?.entryId &&
+        item.targetEntry.type === 'bill_due'
+      ) {
+        const [targetBill] = await tx
+          .select()
+          .from(entries)
+          .where(
+            and(
+              eq(entries.id, item.targetEntry.entryId),
+              eq(entries.householdId, ctx.householdId),
+              eq(entries.type, 'bill_due'),
+              eq(entries.status, 'due'),
+              sql`${entries.deletedAt} IS NULL`,
+            ),
+          )
+          .limit(1)
+          .for('update');
+
+        if (targetBill) {
+          const nextAmount =
+            typeof item.amountMinor === 'number' && item.amountMinor > 0
+              ? item.amountMinor
+              : targetBill.amountMinor;
+          const nextNotes = item.notes
+            ? targetBill.notes
+              ? `${targetBill.notes}; ${item.notes}`
+              : item.notes
+            : targetBill.notes;
+          const updatedSearchText = buildSearchText({
+            title: targetBill.title,
+            contactName: targetBill.contactName,
+            notes: nextNotes,
+            attributes: targetBill.attributes,
+          });
+
+          await tx
+            .update(entries)
+            .set({
+              status: 'paid',
+              amountMinor: nextAmount,
+              notes: nextNotes,
+              searchText: updatedSearchText,
+              updatedAt: now,
+              updatedByMemberId: ctx.memberId,
+            })
+            .where(and(eq(entries.id, targetBill.id), eq(entries.householdId, ctx.householdId)));
+
+          const refreshedBill = await findEntryById(tx, ctx.householdId, targetBill.id);
+          if (refreshedBill) {
+            createdEntries.push(toEntryDTO(refreshedBill, now, timeZone));
+            continue;
+          }
+        }
+      }
+
       let relatedEntryId: string | null = null;
       if (item.type === 'money_repayment') {
         const repayment = await applyMoneyRepaymentTx(tx, {
@@ -309,9 +376,40 @@ export async function confirmCapture(
           actorMemberId: ctx.memberId,
           contactName: item.contactName,
           amountMinor: item.amountMinor,
+          targetEntryId: item.targetEntry?.entryId ?? null,
           now,
         });
         relatedEntryId = repayment.relatedEntryId;
+      } else if (
+        item.type === 'gas_delivered' &&
+        item.targetEntry?.entryId &&
+        item.targetEntry.type === 'gas_booked'
+      ) {
+        const [targetGas] = await tx
+          .select({ id: entries.id })
+          .from(entries)
+          .where(
+            and(
+              eq(entries.id, item.targetEntry.entryId),
+              eq(entries.householdId, ctx.householdId),
+              eq(entries.type, 'gas_booked'),
+              eq(entries.status, 'pending'),
+              sql`${entries.deletedAt} IS NULL`,
+            ),
+          )
+          .limit(1)
+          .for('update');
+        if (targetGas) {
+          await tx
+            .update(entries)
+            .set({
+              status: 'settled',
+              updatedAt: now,
+              updatedByMemberId: ctx.memberId,
+            })
+            .where(and(eq(entries.id, targetGas.id), eq(entries.householdId, ctx.householdId)));
+          relatedEntryId = targetGas.id;
+        }
       }
 
       const status = defaultStatusForEntryType(item.type);

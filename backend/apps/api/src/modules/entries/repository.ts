@@ -329,6 +329,35 @@ export async function insertEntryRow(
   };
 }
 
+export async function findOpenLoanByIdForUpdate(
+  tx: DbExecutor,
+  householdId: string,
+  entryId: string,
+) {
+  const rows = await tx
+    .select({
+      id: entries.id,
+      amountMinor: entries.amountMinor,
+      outstandingMinor: entries.outstandingMinor,
+      status: entries.status,
+    })
+    .from(entries)
+    .where(
+      and(
+        eq(entries.id, entryId),
+        eq(entries.householdId, householdId),
+        isNull(entries.deletedAt),
+        inArray(entries.type, ['money_lent', 'money_borrowed']),
+        inArray(entries.status, ['pending', 'partial']),
+        sql`coalesce(${entries.outstandingMinor}, ${entries.amountMinor}, 0) > 0`,
+      ),
+    )
+    .limit(1)
+    .for('update');
+
+  return rows[0] ?? null;
+}
+
 export async function findOldestOpenLoanForUpdate(
   tx: DbExecutor,
   householdId: string,

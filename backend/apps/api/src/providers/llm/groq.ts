@@ -266,6 +266,8 @@ export function createGroqLlmProvider(env: ServerEnv): LlmProvider {
         'Return detectedLanguage as a BCP-47 tag (e.g. hi-IN, ta-IN, te-IN, kn-IN, ml-IN, bn-IN, mr-IN, gu-IN, pa-IN, or-IN, en-IN).',
         'Write readBackInUserLanguage and capture item titles in languageHint when a specific BCP-47 tag is provided, or matching the user input language/script when languageHint is auto (never translate Telugu, Tamil, Kannada, Malayalam, etc. into Hindi).',
         'For capture: split every distinct fact, action, or transaction in a sentence into its own separate item (1-10 items). Example: "Aaj gas book kiya, Ravi ko 500 rupaye diye, aur EB bill 15 tarikh ko hai" MUST produce 3 separate items: (1) gas_booked (amountRupees: null, contactName: null), (2) money_lent (contactName: "Ravi", amountRupees: 500, direction: "we_gave"), (3) bill_due (billName: "EB Bill", dateExpression: "15 tarikh", dateRole: "due").',
+        'When the user says they owe or have/need to pay a person money (e.g. "I have to pay Ramesh 500" or "owe Priya 500"), use type money_borrowed with contactName set.',
+        'Check openObligations before creating a new unrelated item: if the user says they paid, repaid, returned, settled, or cleared an existing open money_borrowed or money_lent in openObligations matching that contactName, classify it as money_repayment with that matching contactName; if they paid an existing open bill_due in openObligations, classify it as bill_paid matching its title/billName/contactName.',
         'Each item title MUST be a short, natural human-readable phrase (never an enum code like gas_booked or money_lent).',
         'CRITICAL: In readBackInUserLanguage, write ALL rupee amounts using plain ASCII digits (e.g. 500, 1850 — NEVER number words like पाँच सौ or five hundred), matching every item amountRupees.',
         'Never invent amounts or facts not stated by the user. Preserve health instructions verbatim without medical advice.',
@@ -276,6 +278,7 @@ export function createGroqLlmProvider(env: ServerEnv): LlmProvider {
         text: input.text,
         mode: input.mode,
         languageHint: input.languageHint,
+        openObligations: input.openObligations ?? [],
         activeCapture: input.activeCapture
           ? {
               id: input.activeCapture.id,

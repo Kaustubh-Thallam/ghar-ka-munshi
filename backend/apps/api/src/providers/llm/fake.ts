@@ -208,6 +208,60 @@ export function createFakeLlmProvider(): LlmProvider {
             keywords: [contactName.toLowerCase(), 'repayment', 'returned'],
           }),
         );
+      } else if (/\b(have to pay|need to pay|must pay|owe)\b/i.test(lower) && !/\b(bill|eb|electricity|water)\b/i.test(lower)) {
+        const nums = parseRupeeNumbers(text);
+        const amountRupees = nums[0] ?? 500;
+        const contactMatch =
+          text.match(/\b(?:pay|owe)\s+([A-Z][a-z]+)\b/) ??
+          text.match(/\b([A-Z][a-z]+)\b/);
+        const contactName = contactMatch?.[1] ?? 'Ramesh';
+        items.push(
+          emptyLlmItem({
+            type: 'money_borrowed',
+            title: `Owe ${contactName}`,
+            contactName,
+            amountRupees,
+            direction: 'we_received',
+            dateExpression: 'today',
+            resolvedDate: input.todayIso,
+            dateRole: 'event',
+            canonicalEnglish: `Have to pay ${contactName} ${amountRupees} rupees`,
+            keywords: [contactName.toLowerCase(), 'owe', 'pay'],
+          }),
+        );
+      } else if (
+        /\bpaid\b/i.test(lower) &&
+        !/\b(bill|eb|electricity|water)\b/i.test(lower) &&
+        input.openObligations?.some(
+          (o) =>
+            o.type === 'money_borrowed' &&
+            o.contactName &&
+            lower.includes(o.contactName.toLowerCase()),
+        )
+      ) {
+        const matchedObligation = input.openObligations.find(
+          (o) =>
+            o.type === 'money_borrowed' &&
+            o.contactName &&
+            lower.includes(o.contactName.toLowerCase()),
+        )!;
+        const nums = parseRupeeNumbers(text);
+        const amountRupees = nums[0] ?? matchedObligation.outstandingRupees ?? 500;
+        const contactName = matchedObligation.contactName!;
+        items.push(
+          emptyLlmItem({
+            type: 'money_repayment',
+            title: `Paid ${contactName}`,
+            contactName,
+            amountRupees,
+            direction: 'we_gave',
+            dateExpression: 'today',
+            resolvedDate: input.todayIso,
+            dateRole: 'event',
+            canonicalEnglish: `Paid ${amountRupees} rupees to ${contactName}`,
+            keywords: [contactName.toLowerCase(), 'paid', 'repayment'],
+          }),
+        );
       } else if (/\b(lent|diye|diya|udhaar|koduthen|borrowed)\b/i.test(lower)) {
         const isBorrowed = /\bborrowed\b/i.test(lower);
         const nums = parseRupeeNumbers(text);

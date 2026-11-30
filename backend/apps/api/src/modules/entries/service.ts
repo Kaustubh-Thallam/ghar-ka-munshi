@@ -26,6 +26,7 @@ import {
   findEntryById,
   findLatestUndoableEntries,
   findOldestOpenLoanForUpdate,
+  findOpenLoanByIdForUpdate,
   getEntriesSummaryRepo,
   getHouseholdTimezone,
   insertEntryRow,
@@ -42,6 +43,7 @@ export async function applyMoneyRepaymentTx(
     actorMemberId: string;
     contactName: string | null | undefined;
     amountMinor: number | null | undefined;
+    targetEntryId?: string | null;
     now: Date;
   },
 ): Promise<{ relatedEntryId: string }> {
@@ -61,11 +63,11 @@ export async function applyMoneyRepaymentTx(
     );
   }
 
-  const openLoan = await findOldestOpenLoanForUpdate(
-    tx,
-    params.householdId,
-    contactKey,
-  );
+  const openLoan =
+    (params.targetEntryId
+      ? await findOpenLoanByIdForUpdate(tx, params.householdId, params.targetEntryId)
+      : null) ??
+    (await findOldestOpenLoanForUpdate(tx, params.householdId, contactKey));
   if (!openLoan) {
     throw new AppError(
       'INCOMPLETE_ITEMS',

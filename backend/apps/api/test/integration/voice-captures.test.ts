@@ -424,4 +424,131 @@ describe.skipIf(!HAS_DB)('Voice turns, Captures, Fast-Path, Guardrails & Repayme
 
     await app.close();
   });
+
+  it('recognizes older payable records and bills in preview and updates them on confirm', async () => {
+    const clock: Clock = { now: () => new Date('2026-11-29T09:00:00Z') };
+    const app = await buildApp({ env: makeTestEnv(), db: dbHandle.db, clock });
+
+    const hhRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/households',
+      payload: { householdName: 'Update Preview Home', displayName: 'Amma', pin: '4829', replyLanguage: 'en-IN' },
+    });
+    const hhId = hhRes.json().data.household.id as string;
+    createdHouseholdIds.push(hhId);
+    const cookie = cookieHeader(hhRes);
+
+    // 1. User initially records an obligation: "I have to pay Vikram 500"
+    const oweTurn = await app.inject({
+      method: 'POST',
+      url: '/api/v1/voice/turns/text',
+      headers: { cookie },
+      payload: { text: 'I have to pay Vikram 500' },
+    });
+    expect(oweTurn.statusCode).toBe(200);
+    const oweCapture = oweTurn.json().data.capture;
+    expect(oweCapture.items[0].type).toBe('money_borrowed');
+    expect(oweCapture.items[0].targetEntry ?? null).toBeNull();
+
+    const oweConfirm = await app.inject({
+      method: 'POST',
+      url: `/api/v1/captures/${oweCapture.id}/confirm`,
+      headers: { cookie },
+      payload: {},
+    });
+    expect(oweConfirm.statusCode).toBe(201);
+    const oweEntryId = oweConfirm.json().data.entries[0].id as string;
+
+    // 2. Days later, user says: "I have paid 500 to Vikram" -> preview shows targetEntry update
+    const payTurn = await app.inject({
+      method: 'POST',
+      url: '/api/v1/voice/turns/text',
+      headers: { cookie },
+      payload: { text: 'I have paid 500 to Vikram' },
+    });
+    expect(payTurn.statusCode).toBe(200);
+    const payCapture = payTurn.json().data.capture;
+    expect(payCapture.items[0].type).toBe('money_repayment');
+    expect(payCapture.items[0].targetEntry).toMatchObject({
+      entryId: oweEntryId,
+      type: 'money_borrowed',
+      status: 'pending',
+      nextStatus: 'settled',
+      nextOutstandingMinor: 0,
+    });
+
+    const payConfirm = await app.inject({
+      method: 'POST',
+      url: `/api/v1/captures/${payCapture.id}/confirm`,
+      headers: { cookie },
+      payload: {},
+    });
+    expect(payConfirm.statusCode).toBe(201);
+
+    const listAfterPay = await app.inject({
+      method: 'GET',
+      url: '/api/v1/entries',
+      headers: { cookie },
+    });
+    expect(listAfterPay.statusCode).toBe(200);
+    const updatedOwe = listAfterPay
+      .json()
+      .data.find((item: { id: string }) => item.id === oweEntryId);
+    expect(updatedOwe).toBeDefined();
+    expect(updatedOwe.status).toBe('settled');
+    expect(updatedOwe.outstandingMinor).toBe(0);
+
+    // 3. Open bill_due recognized in preview and updated in-place to paid
+    const createBill = await app.inject({
+      method: 'POST',
+      url: '/api/v1/entries',
+      headers: { cookie },
+      payload: {
+        type: 'bill_due',
+        title: 'Water bill',
+        amountMinor: 80_000,
+        dueDate: '2026-12-02',
+      },
+    });
+    expect(createBill.statusCode).toBe(201);
+    const billId = createBill.json().data.id as string;
+
+    const payBillTurn = await app.inject({
+      method: 'POST',
+      url: '/api/v1/voice/turns/text',
+      headers: { cookie },
+      payload: { text: 'Paid water bill' },
+    });
+    expect(payBillTurn.statusCode).toBe(200);
+    const payBillCap = payBillTurn.json().data.capture;
+    expect(payBillCap.items[0].type).toBe('bill_paid');
+    expect(payBillCap.items[0].targetEntry).toMatchObject({
+      entryId: billId,
+      type: 'bill_due',
+      status: 'due',
+      nextStatus: 'paid',
+    });
+
+    const payBillConfirm = await app.inject({
+      method: 'POST',
+      url: `/api/v1/captures/${payBillCap.id}/confirm`,
+      headers: { cookie },
+      payload: {},
+    });
+    expect(payBillConfirm.statusCode).toBe(201);
+    expect(payBillConfirm.json().data.entries[0].id).toBe(billId);
+    expect(payBillConfirm.json().data.entries[0].status).toBe('paid');
+
+    const listAfterBill = await app.inject({
+      method: 'GET',
+      url: '/api/v1/entries',
+      headers: { cookie },
+    });
+    const updatedBill = listAfterBill
+      .json()
+      .data.find((item: { id: string }) => item.id === billId);
+    expect(updatedBill.status).toBe('paid');
+
+    await app.close();
+  });
 });

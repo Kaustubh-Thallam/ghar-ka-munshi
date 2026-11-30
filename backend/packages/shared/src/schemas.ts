@@ -196,6 +196,7 @@ export const CaptureItemInputSchema = z.object({
   dueDate: IsoDateSchema.nullable().optional(),
   attributes: z.record(z.unknown()).optional(),
   notes: z.string().trim().max(500).nullable().optional(),
+  targetEntryId: z.string().uuid().nullable().optional(),
 });
 export type CaptureItemInput = z.infer<typeof CaptureItemInputSchema>;
 

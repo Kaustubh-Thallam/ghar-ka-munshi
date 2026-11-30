@@ -48,6 +48,20 @@ export interface TtsDTO {
   language: string;
 }
 
+export interface CaptureTargetPreviewDTO {
+  entryId: string;
+  title: string;
+  type: EntryType;
+  status: EntryStatus;
+  contactName: string | null;
+  amountMinor: number | null;
+  outstandingMinor: number | null;
+  entryDate: string | null;
+  dueDate: string | null;
+  nextStatus: EntryStatus;
+  nextOutstandingMinor: number | null;
+}
+
 export interface CaptureItemDTO {
   id: string;
   position: number;
@@ -63,6 +77,7 @@ export interface CaptureItemDTO {
   notes: string | null;
   missingFields: string[];
   requiresLargeAmountAck: boolean;
+  targetEntry?: CaptureTargetPreviewDTO | null;
 }
 
 export interface CaptureDTO {
