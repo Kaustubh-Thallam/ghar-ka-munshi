@@ -21,20 +21,21 @@ export interface FriendlyError {
 }
 
 export function getErrorMessage(code: ErrorCode, fallback?: string): FriendlyError {
+  const isMissingKey = Boolean(fallback && /key not set|not configured/i.test(fallback));
   switch (code) {
     case "STT_UNAVAILABLE":
     case "EMPTY_TRANSCRIPT":
       return {
-        title: "Couldn't catch that clearly",
+        title: isMissingKey ? "Speech API key not set" : "Couldn't catch that clearly",
         message: fallback || "Couldn't catch that. Try again or type it instead.",
-        retryable: true,
+        retryable: !isMissingKey,
         suggestTypeInstead: true,
       };
     case "LLM_UNAVAILABLE":
       return {
-        title: "Thinking service busy",
-        message: "Our clerk is taking a moment. Please tap Retry.",
-        retryable: true,
+        title: isMissingKey ? "AI API key not set" : "Thinking service busy",
+        message: isMissingKey && fallback ? fallback : "Our clerk is taking a moment. Please tap Retry.",
+        retryable: !isMissingKey,
       };
     case "NETWORK_ERROR":
     case "TIMEOUT":
