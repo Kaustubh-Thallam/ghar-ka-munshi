@@ -121,8 +121,9 @@ export const useLedgerStore = create<LedgerState>((set, get) => ({
           isLoadingMore: false,
         };
       });
-    } catch {
+    } catch (err) {
       set({ isLoadingMore: false });
+      throw err;
     }
   },
 

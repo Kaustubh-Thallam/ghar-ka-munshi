@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import { useLedgerStore } from "./stores/ledgerStore";
@@ -9,8 +9,12 @@ import { getFileExtension } from "@/lib/mime";
 import { toast } from "@/components/ui/Toast";
 import type { VoiceTurnResult } from "@/types/domain";
 
+export type VoiceBusyAction = "saving" | "cancelling" | null;
+
 export function useVoiceTurn() {
   const { replyLanguage, autoplayReplies } = usePrefsStore();
+  const [busyAction, setBusyAction] = useState<VoiceBusyAction>(null);
+  const actionLockRef = useRef(false);
   const {
     mode,
     activeCaptureId,
@@ -163,6 +167,8 @@ export function useVoiceTurn() {
 
   const submitVoiceBlob = useCallback(
     async (blob: Blob, durationMs: number) => {
+      if (actionLockRef.current) return;
+      actionLockRef.current = true;
       setPendingAudioBlob(blob);
       setPhase("uploading");
 
@@ -185,6 +191,8 @@ export function useVoiceTurn() {
         await handleTurnResult(result);
       } catch (err) {
         handleTurnError(err);
+      } finally {
+        actionLockRef.current = false;
       }
     },
     [
@@ -201,7 +209,8 @@ export function useVoiceTurn() {
   const submitTypedText = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
-      if (!trimmed) return;
+      if (!trimmed || actionLockRef.current) return;
+      actionLockRef.current = true;
       setPhase("processing");
 
       try {
@@ -214,12 +223,16 @@ export function useVoiceTurn() {
         await handleTurnResult(result, trimmed);
       } catch (err) {
         handleTurnError(err);
+      } finally {
+        actionLockRef.current = false;
       }
     },
     [activeCaptureId, handleTurnError, handleTurnResult, mode, replyLanguage, setPhase],
   );
 
   const simulateSampleCapture = useCallback(async () => {
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
     setPhase("processing");
     try {
       const result = await endpoints.textTurn({
@@ -230,10 +243,13 @@ export function useVoiceTurn() {
       await handleTurnResult(result);
     } catch (err) {
       handleTurnError(err);
+    } finally {
+      actionLockRef.current = false;
     }
   }, [handleTurnError, handleTurnResult, replyLanguage, setPhase]);
 
   const confirmDrafts = useCallback(async () => {
+    if (actionLockRef.current) return;
     const included = draftItems.filter((d) => d.included);
     if (!included.length) {
       closeOverlay();
@@ -246,6 +262,8 @@ export function useVoiceTurn() {
       return;
     }
 
+    actionLockRef.current = true;
+    setBusyAction("saving");
     try {
       await endpoints.editCapture(activeCaptureId, { items: draftItems });
       const confirmed = await endpoints.confirmCapture(activeCaptureId, {
@@ -283,6 +301,9 @@ export function useVoiceTurn() {
       } else {
         setError("UNKNOWN", "Failed to save capture");
       }
+    } finally {
+      actionLockRef.current = false;
+      setBusyAction(null);
     }
   }, [
     activeCaptureId,
@@ -297,19 +318,28 @@ export function useVoiceTurn() {
   ]);
 
   const cancelDrafts = useCallback(async () => {
-    if (activeCaptureId) {
-      try {
-        await endpoints.cancelCapture(activeCaptureId);
-      } catch {
-        // Ignore if already expired/cancelled
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
+    setBusyAction("cancelling");
+    try {
+      if (activeCaptureId) {
+        try {
+          await endpoints.cancelCapture(activeCaptureId);
+        } catch {
+          // Ignore if already expired/cancelled
+        }
       }
+      closeOverlay();
+      reset();
+      toast({ message: "Cancelled draft", variant: "info" });
+    } finally {
+      actionLockRef.current = false;
+      setBusyAction(null);
     }
-    closeOverlay();
-    reset();
-    toast({ message: "Cancelled draft", variant: "info" });
   }, [activeCaptureId, closeOverlay, reset]);
 
   return {
+    busyAction,
     submitVoiceBlob,
     submitTypedText,
     simulateSampleCapture,

@@ -82,6 +82,10 @@ export function WelcomePage() {
     ["create", "join", "signin"].includes(initialTab) ? initialTab : "signin",
   );
   const [submitting, setSubmitting] = useState(false);
+  const [loadingLookup, setLoadingLookup] = useState(false);
+  const submitLockRef = useRef(false);
+  const lookupSeqRef = useRef(0);
+  const inFlightLookupCodeRef = useRef<string | null>(null);
 
   // Create form state
   const [householdName, setHouseholdName] = useState("");
@@ -109,14 +113,22 @@ export function WelcomePage() {
       if (!silent) toast({ message: "Enter a 6-character household code", variant: "error" });
       return;
     }
+    if (inFlightLookupCodeRef.current === clean) {
+      return;
+    }
+    const seq = ++lookupSeqRef.current;
+    inFlightLookupCodeRef.current = clean;
+    setLoadingLookup(true);
     try {
       const res = await endpoints.lookupMembers(clean);
+      if (seq !== lookupSeqRef.current) return;
       setLookupHousehold(res.household);
       setLookupMembers(res.members);
       setSelectedMemberId((prev) =>
         res.members.some((m) => m.id === prev) ? prev : res.members[0]?.id || "",
       );
     } catch (err) {
+      if (seq !== lookupSeqRef.current) return;
       setLookupHousehold(null);
       setLookupMembers([]);
       setSelectedMemberId("");
@@ -125,6 +137,11 @@ export function WelcomePage() {
           message: err instanceof Error ? err.message : "Household not found",
           variant: "error",
         });
+      }
+    } finally {
+      if (seq === lookupSeqRef.current) {
+        inFlightLookupCodeRef.current = null;
+        setLoadingLookup(false);
       }
     }
   };
@@ -140,6 +157,7 @@ export function WelcomePage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     const pinStr = createPin.join("");
     if (!householdName.trim() || !ownerName.trim()) {
       toast({ message: "Please enter both household name and your name", variant: "error" });
@@ -150,6 +168,7 @@ export function WelcomePage() {
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const res = await endpoints.createHousehold({
@@ -172,17 +191,20 @@ export function WelcomePage() {
         variant: "error",
       });
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     if (inviteCode.trim().length !== 6 || !joinName.trim()) {
       toast({ message: "Enter your 6-character invite code and your name", variant: "error" });
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const res = await endpoints.joinHousehold({
@@ -204,12 +226,14 @@ export function WelcomePage() {
         variant: "error",
       });
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     if (!lookupHousehold || !selectedMember) {
       toast({ message: "Look up your family code and pick a member first", variant: "error" });
       return;
@@ -221,6 +245,7 @@ export function WelcomePage() {
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const res = await endpoints.login({
@@ -238,6 +263,7 @@ export function WelcomePage() {
         variant: "error",
       });
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -269,8 +295,9 @@ export function WelcomePage() {
             <button
               key={tab.id}
               type="button"
+              disabled={submitting}
               onClick={() => setActiveTab(tab.id)}
-              className={`h-10 rounded-lg text-sm font-semibold transition-all ${
+              className={`h-10 rounded-lg text-sm font-semibold transition-all disabled:opacity-60 ${
                 activeTab === tab.id
                   ? "bg-white text-deep-brown-900 shadow-card-sm"
                   : "text-deep-brown-500 hover:text-deep-brown-800"
@@ -289,7 +316,19 @@ export function WelcomePage() {
                   label="Family Code"
                   placeholder="GHAR26"
                   value={lookupCode}
-                  onChange={(e) => setLookupCode(e.target.value.toUpperCase().slice(0, 6))}
+                  onChange={(e) => {
+                    const next = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+                    setLookupCode(next);
+                    if (next !== lookupHousehold?.inviteCode) {
+                      setLookupHousehold(null);
+                      setLookupMembers([]);
+                      setSelectedMemberId("");
+                      setSigninPin(["", "", "", ""]);
+                    }
+                    if (next.length === 6) {
+                      void performLookup(next, true);
+                    }
+                  }}
                   className="font-mono tracking-[0.25em] uppercase font-bold"
                 />
               </div>
@@ -297,10 +336,13 @@ export function WelcomePage() {
                 type="button"
                 variant="secondary"
                 size="md"
+                loading={loadingLookup}
+                disabled={submitting}
+                className="min-w-[96px]"
                 icon={<Search className="w-4 h-4" />}
                 onClick={() => void performLookup(lookupCode)}
               >
-                Load
+                {loadingLookup ? "Loading" : "Load"}
               </Button>
             </div>
 
@@ -372,7 +414,8 @@ export function WelcomePage() {
               type="submit"
               variant="primary"
               size="xl"
-              disabled={submitting || !selectedMember}
+              loading={submitting}
+              disabled={submitting || loadingLookup || !selectedMember}
               className="w-full"
               icon={<ArrowRight className="w-5 h-5" />}
             >
@@ -428,7 +471,7 @@ export function WelcomePage() {
               type="submit"
               variant="primary"
               size="xl"
-              disabled={submitting}
+              loading={submitting}
               className="w-full"
               icon={<Sparkles className="w-5 h-5" />}
             >
@@ -480,7 +523,7 @@ export function WelcomePage() {
               type="submit"
               variant="primary"
               size="xl"
-              disabled={submitting}
+              loading={submitting}
               className="w-full"
               icon={<ArrowRight className="w-5 h-5" />}
             >

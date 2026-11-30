@@ -11,7 +11,7 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { endpoints } from "@/api/endpoints";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +39,10 @@ export function SettingsPage() {
   } = usePrefsStore();
 
   const [copied, setCopied] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const signOutLockRef = useRef(false);
+  const langSeqRef = useRef(0);
+  const fontSeqRef = useRef(0);
   const inviteCode = household?.inviteCode || "SHR42M";
   const inviteLink = `${window.location.origin}/join?code=${inviteCode}`;
 
@@ -59,9 +63,22 @@ export function SettingsPage() {
   };
 
   const handleLogout = async () => {
-    await logout();
-    resetLedger();
-    navigate("/welcome?tab=signin");
+    if (signOutLockRef.current) return;
+    signOutLockRef.current = true;
+    setSigningOut(true);
+    try {
+      await logout();
+      resetLedger();
+      navigate("/welcome?tab=signin");
+    } catch (err) {
+      toast({
+        message: err instanceof Error ? err.message : "Could not sign out",
+        variant: "error",
+      });
+    } finally {
+      signOutLockRef.current = false;
+      setSigningOut(false);
+    }
   };
 
   return (
@@ -86,15 +103,20 @@ export function SettingsPage() {
           aria-label="Voice Reply Language"
           value={replyLanguage}
           onChange={(e) => {
+            const prevLang = replyLanguage;
             const nextLang = e.target.value;
+            const seq = ++langSeqRef.current;
             setReplyLanguage(nextLang);
             void endpoints
               .updateMe({ replyLanguage: nextLang })
               .then((updated) => {
+                if (seq !== langSeqRef.current) return;
                 updateMember(updated);
                 toast({ message: "Voice reply language updated", variant: "success" });
               })
               .catch((err) => {
+                if (seq !== langSeqRef.current) return;
+                setReplyLanguage(prevLang);
                 toast({
                   message: err instanceof Error ? err.message : "Failed to save preference",
                   variant: "error",
@@ -171,11 +193,23 @@ export function SettingsPage() {
                 key={scale}
                 type="button"
                 onClick={() => {
+                  const prevScale = fontScale;
+                  const seq = ++fontSeqRef.current;
                   setFontScale(scale);
                   void endpoints
                     .updateMe({ fontScale: scale })
-                    .then(updateMember)
-                    .catch(() => {});
+                    .then((updated) => {
+                      if (seq !== fontSeqRef.current) return;
+                      updateMember(updated);
+                    })
+                    .catch((err) => {
+                      if (seq !== fontSeqRef.current) return;
+                      setFontScale(prevScale);
+                      toast({
+                        message: err instanceof Error ? err.message : "Could not save text size",
+                        variant: "error",
+                      });
+                    });
                 }}
                 className={`h-11 rounded-xl border text-sm font-semibold transition-all ${
                   fontScale === scale
@@ -247,6 +281,7 @@ export function SettingsPage() {
             variant="secondary"
             size="lg"
             className="w-full"
+            disabled={signingOut}
             icon={<Users className="w-4 h-4" />}
             onClick={() => navigate("/welcome?tab=signin")}
           >
@@ -256,10 +291,11 @@ export function SettingsPage() {
             variant="destructive"
             size="lg"
             className="w-full"
+            loading={signingOut}
             icon={<LogOut className="w-4 h-4" />}
             onClick={() => void handleLogout()}
           >
-            Sign Out
+            {signingOut ? "Signing out..." : "Sign Out"}
           </Button>
         </div>
       </Card>

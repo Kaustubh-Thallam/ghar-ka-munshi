@@ -53,7 +53,13 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
     setPhase,
   } = useVoiceStore();
 
-  const { submitVoiceBlob, simulateSampleCapture, confirmDrafts, cancelDrafts } = useVoiceTurn();
+  const {
+    busyAction,
+    submitVoiceBlob,
+    simulateSampleCapture,
+    confirmDrafts,
+    cancelDrafts,
+  } = useVoiceTurn();
   const { isPlaying, currentId, playUrl, stop, unlockAudio } = useAudioPlayer();
 
   const [editingItem, setEditingItem] = useState<DraftItem | null>(null);
@@ -95,12 +101,14 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
   if (!isOpen) return null;
 
   const handleClose = () => {
+    if (busyAction !== null) return;
     if (recorder.isRecording) recorder.cancelRecording();
     stop();
     closeOverlay();
   };
 
   const handleSaveTap = () => {
+    if (busyAction !== null) return;
     const largeItem = draftItems.find(
       (i) => i.included && (i.amountMinor ?? 0) >= 10000000,
     );
@@ -347,12 +355,13 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                   </p>
                   <button
                     type="button"
+                    disabled={busyAction !== null}
                     onClick={() => {
                       stop();
                       unlockAudio();
                       setPhase("recording");
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-saffron-100 hover:bg-saffron-200 text-saffron-800 px-3 py-1 text-xs font-semibold shrink-0 transition-colors"
+                    className="inline-flex items-center gap-1 rounded-full bg-saffron-100 hover:bg-saffron-200 disabled:opacity-50 text-saffron-800 px-3 py-1 text-xs font-semibold shrink-0 transition-colors"
                   >
                     <Mic className="w-3.5 h-3.5" />
                     <span>Reply by Voice</span>
@@ -364,18 +373,24 @@ export function VoiceOverlay({ onRequestTypeInstead }: VoiceOverlayProps) {
                     variant="secondary"
                     size="lg"
                     className="flex-1"
+                    loading={busyAction === "cancelling"}
+                    disabled={busyAction !== null}
                     onClick={() => void cancelDrafts()}
                   >
-                    Cancel
+                    {busyAction === "cancelling" ? "Cancelling..." : "Cancel"}
                   </Button>
                   <Button
                     variant="forest"
                     size="lg"
                     className="flex-1"
+                    loading={busyAction === "saving"}
+                    disabled={busyAction !== null}
                     icon={<CheckCircle2 className="w-5 h-5" />}
                     onClick={handleSaveTap}
                   >
-                    Save ({draftItems.filter((d) => d.included).length})
+                    {busyAction === "saving"
+                      ? "Saving..."
+                      : `Save (${draftItems.filter((d) => d.included).length})`}
                   </Button>
                 </div>
               </div>

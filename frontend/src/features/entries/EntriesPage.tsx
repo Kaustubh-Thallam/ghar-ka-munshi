@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   BookOpen,
   CheckCircle2,
+  Loader2,
   Pencil,
   Plus,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { endpoints } from "@/api/endpoints";
 import { AuthorChip } from "@/components/common/AuthorChip";
@@ -82,24 +84,43 @@ export function EntriesPage() {
   const [rawSearch, setRawSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [remoteSearchItems, setRemoteSearchItems] = useState<HouseholdEntry[] | null>(null);
+  const [isSearchingRemote, setIsSearchingRemote] = useState(false);
+  const searchSeqRef = useRef(0);
   const [selectedEntry, setSelectedEntry] = useState<HouseholdEntry | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<HouseholdEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<HouseholdEntry | null>(null);
+  const [actionPending, setActionPending] = useState<"paid" | "settled" | "delete" | null>(null);
+  const actionLockRef = useRef(false);
 
-  // 300ms search debounce + server search fallback when ledger spans multiple pages
+  // 300ms search debounce + race-guarded server search fallback across paginated records
   useEffect(() => {
     const trimmed = rawSearch.trim().toLowerCase();
     const timer = window.setTimeout(() => {
       setSearchQuery(trimmed);
       if (!trimmed || !nextCursor || trimmed.length < 2) {
+        searchSeqRef.current += 1;
+        setIsSearchingRemote(false);
         setRemoteSearchItems(null);
         return;
       }
+      const seq = ++searchSeqRef.current;
+      setIsSearchingRemote(true);
       void endpoints
         .getEntriesPage({ q: trimmed, limit: 30 })
-        .then((page) => setRemoteSearchItems(page.items))
-        .catch(() => setRemoteSearchItems(null));
+        .then((page) => {
+          if (seq !== searchSeqRef.current) return;
+          setRemoteSearchItems(page.items);
+        })
+        .catch(() => {
+          if (seq !== searchSeqRef.current) return;
+          setRemoteSearchItems(null);
+        })
+        .finally(() => {
+          if (seq === searchSeqRef.current) {
+            setIsSearchingRemote(false);
+          }
+        });
     }, 300);
     return () => window.clearTimeout(timer);
   }, [rawSearch, nextCursor]);
@@ -157,12 +178,14 @@ export function EntriesPage() {
   }, [filteredEntries]);
 
   const handleDeleteConfirm = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || actionLockRef.current) return;
     const target = deleteTarget;
-    setDeleteTarget(null);
-    setSelectedEntry(null);
+    actionLockRef.current = true;
+    setActionPending("delete");
     try {
       await deleteEntry(target.id);
+      setDeleteTarget(null);
+      setSelectedEntry(null);
       toast({
         message: `Removed "${target.title}"`,
         variant: "info",
@@ -185,6 +208,9 @@ export function EntriesPage() {
         message: err instanceof Error ? err.message : "Could not remove record",
         variant: "error",
       });
+    } finally {
+      actionLockRef.current = false;
+      setActionPending(null);
     }
   };
 
@@ -254,8 +280,23 @@ export function EntriesPage() {
           value={rawSearch}
           onChange={(e) => setRawSearch(e.target.value)}
           placeholder="Search bills, names, medicines, documents..."
-          className="w-full h-11 rounded-xl border border-deep-brown-200 bg-cream-50 pl-10 pr-4 text-sm text-deep-brown-900 placeholder:text-deep-brown-400 focus:border-saffron-500 focus:bg-white focus:ring-2 focus:ring-saffron-500/20"
+          className="w-full h-11 rounded-xl border border-deep-brown-200 bg-cream-50 pl-10 pr-10 text-sm text-deep-brown-900 placeholder:text-deep-brown-400 focus:border-saffron-500 focus:bg-white focus:ring-2 focus:ring-saffron-500/20"
         />
+        {isSearchingRemote ? (
+          <Loader2
+            aria-label="Searching records"
+            className="w-4 h-4 text-saffron-600 animate-spin absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+          />
+        ) : rawSearch ? (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => setRawSearch("")}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-deep-brown-400 hover:text-deep-brown-800 hover:bg-cream-200"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        ) : null}
       </div>
 
       {/* Grouped Entries List */}
@@ -368,8 +409,15 @@ export function EntriesPage() {
               <Button
                 variant="secondary"
                 size="md"
-                disabled={isLoadingMore}
-                onClick={() => void loadMoreEntries()}
+                loading={isLoadingMore}
+                onClick={() =>
+                  void loadMoreEntries().catch((err) => {
+                    toast({
+                      message: err instanceof Error ? err.message : "Could not load more records",
+                      variant: "error",
+                    });
+                  })
+                }
               >
                 {isLoadingMore ? "Loading more..." : "Load more records"}
               </Button>
@@ -381,7 +429,9 @@ export function EntriesPage() {
       {/* Entry Detail Bottom Sheet */}
       <Sheet
         isOpen={Boolean(selectedEntry)}
-        onClose={() => setSelectedEntry(null)}
+        onClose={() => {
+          if (actionPending === null) setSelectedEntry(null);
+        }}
         title={selectedEntry?.title}
         subtitle={
           selectedEntry
@@ -432,12 +482,17 @@ export function EntriesPage() {
                   variant="forest"
                   size="md"
                   className="flex-1"
+                  loading={actionPending === "paid"}
+                  disabled={actionPending !== null}
                   icon={<CheckCircle2 className="w-4 h-4" />}
                   onClick={() => {
+                    if (actionLockRef.current) return;
                     const entry = selectedEntry;
-                    setSelectedEntry(null);
+                    actionLockRef.current = true;
+                    setActionPending("paid");
                     void markPaid(entry.id)
                       .then(() => {
+                        setSelectedEntry(null);
                         toast({ message: `Marked "${entry.title}" as Paid`, variant: "success" });
                       })
                       .catch((err) => {
@@ -445,10 +500,14 @@ export function EntriesPage() {
                           message: err instanceof Error ? err.message : "Could not update",
                           variant: "error",
                         });
+                      })
+                      .finally(() => {
+                        actionLockRef.current = false;
+                        setActionPending(null);
                       });
                   }}
                 >
-                  Mark Paid
+                  {actionPending === "paid" ? "Updating..." : "Mark Paid"}
                 </Button>
               )}
 
@@ -460,12 +519,17 @@ export function EntriesPage() {
                     variant="forest"
                     size="md"
                     className="flex-1"
+                    loading={actionPending === "settled"}
+                    disabled={actionPending !== null}
                     icon={<CheckCircle2 className="w-4 h-4" />}
                     onClick={() => {
+                      if (actionLockRef.current) return;
                       const entry = selectedEntry;
-                      setSelectedEntry(null);
+                      actionLockRef.current = true;
+                      setActionPending("settled");
                       void markSettled(entry.id)
                         .then(() => {
+                          setSelectedEntry(null);
                           toast({
                             message: `Marked "${entry.title}" as Settled`,
                             variant: "success",
@@ -476,10 +540,14 @@ export function EntriesPage() {
                             message: err instanceof Error ? err.message : "Could not update",
                             variant: "error",
                           });
+                        })
+                        .finally(() => {
+                          actionLockRef.current = false;
+                          setActionPending(null);
                         });
                     }}
                   >
-                    Mark Settled
+                    {actionPending === "settled" ? "Settling..." : "Mark Settled"}
                   </Button>
                 )}
 
@@ -488,6 +556,7 @@ export function EntriesPage() {
                   <Button
                     variant="secondary"
                     size="md"
+                    disabled={actionPending !== null}
                     icon={<Pencil className="w-4 h-4" />}
                     onClick={() => {
                       setEditingEntry(selectedEntry);
@@ -501,6 +570,7 @@ export function EntriesPage() {
                   <Button
                     variant="destructive"
                     size="md"
+                    disabled={actionPending !== null}
                     icon={<Trash2 className="w-4 h-4" />}
                     onClick={() => setDeleteTarget(selectedEntry)}
                   >
@@ -520,28 +590,29 @@ export function EntriesPage() {
           setFormOpen(false);
           setEditingEntry(null);
         }}
-        onSave={(data) => {
-          if (editingEntry) {
-            void updateEntry(editingEntry.id, data)
-              .then(() => toast({ message: "Record updated", variant: "success" }))
-              .catch((err) =>
-                toast({
-                  message: err instanceof Error ? err.message : "Could not update record",
-                  variant: "error",
-                }),
-              );
-          } else {
-            void addEntry({
-              ...data,
-              largeAmountAcknowledged: true,
-            })
-              .then(() => toast({ message: "Added to family ledger", variant: "success" }))
-              .catch((err) =>
-                toast({
-                  message: err instanceof Error ? err.message : "Could not add record",
-                  variant: "error",
-                }),
-              );
+        onSave={async (data) => {
+          try {
+            if (editingEntry) {
+              await updateEntry(editingEntry.id, data);
+              toast({ message: "Record updated", variant: "success" });
+            } else {
+              await addEntry({
+                ...data,
+                largeAmountAcknowledged: true,
+              });
+              toast({ message: "Added to family ledger", variant: "success" });
+            }
+          } catch (err) {
+            toast({
+              message:
+                err instanceof Error
+                  ? err.message
+                  : editingEntry
+                    ? "Could not update record"
+                    : "Could not add record",
+              variant: "error",
+            });
+            throw err;
           }
         }}
       />
@@ -550,8 +621,9 @@ export function EntriesPage() {
         isOpen={Boolean(deleteTarget)}
         title="Remove Ledger Record?"
         description={`Are you sure you want to remove "${deleteTarget?.title}"? You can restore it right after from the notification.`}
-        confirmLabel="Remove"
+        confirmLabel={actionPending === "delete" ? "Removing..." : "Remove"}
         destructive
+        loading={actionPending === "delete"}
         onConfirm={() => void handleDeleteConfirm()}
         onCancel={() => setDeleteTarget(null)}
       />

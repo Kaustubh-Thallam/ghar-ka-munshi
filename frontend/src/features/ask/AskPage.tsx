@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowUp, MessageCircle, Pause, Volume2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowUp, Loader2, MessageCircle, Pause, Volume2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AuthorChip } from "@/components/common/AuthorChip";
 import { CategoryIcon } from "@/components/common/CategoryIcon";
@@ -30,11 +30,17 @@ export function AskPage() {
   const { isPlaying, currentId, playUrl, stop, unlockAudio } = useAudioPlayer();
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
+  const askLockRef = useRef(false);
 
-  const runAsk = async (q: string) => {
+  const runAsk = async (q: string, clearOnSuccess = false) => {
+    if (askLockRef.current) return;
+    askLockRef.current = true;
     setAsking(true);
     try {
       const reply = await askLedger(q, replyLanguage);
+      if (clearOnSuccess) {
+        setQuestion("");
+      }
       if (reply.tts?.audioUrl) {
         void playUrl(reply.tts.audioUrl, reply.id);
       }
@@ -44,6 +50,7 @@ export function AskPage() {
         variant: "error",
       });
     } finally {
+      askLockRef.current = false;
       setAsking(false);
     }
   };
@@ -51,14 +58,13 @@ export function AskPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = question.trim();
-    if (!trimmed || asking) return;
+    if (!trimmed || askLockRef.current) return;
     unlockAudio();
-    setQuestion("");
-    void runAsk(trimmed);
+    void runAsk(trimmed, true);
   };
 
   const handleChip = (chip: string) => {
-    if (asking) return;
+    if (askLockRef.current) return;
     unlockAudio();
     void runAsk(chip);
   };
@@ -96,18 +102,20 @@ export function AskPage() {
             name="question"
             type="text"
             aria-label="Ask a question about your family ledger"
+            readOnly={asking}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask e.g. Who owes us money?"
-            className="flex-1 h-12 rounded-xl border border-deep-brown-200 bg-cream-50 px-4 text-sm text-deep-brown-900 placeholder:text-deep-brown-400 focus:border-saffron-500 focus:bg-white focus:ring-2 focus:ring-saffron-500/20"
+            className="flex-1 h-12 rounded-xl border border-deep-brown-200 bg-cream-50 px-4 text-sm text-deep-brown-900 placeholder:text-deep-brown-400 focus:border-saffron-500 focus:bg-white focus:ring-2 focus:ring-saffron-500/20 read-only:opacity-70"
           />
           <button
             type="submit"
             disabled={!question.trim() || asking}
-            aria-label="Ask question"
+            aria-busy={asking}
+            aria-label={asking ? "Searching ledger" : "Ask question"}
             className="touch-target w-12 h-12 rounded-xl bg-gradient-saffron text-white shadow-card flex items-center justify-center disabled:opacity-45 hover:shadow-card-hover active:scale-95 transition-all"
           >
-            <ArrowUp className="w-5 h-5" />
+            {asking ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowUp className="w-5 h-5" />}
           </button>
         </form>
 
@@ -126,7 +134,15 @@ export function AskPage() {
         </div>
       </Card>
 
-      {asking && <LoadingSkeleton variant="card" count={1} />}
+      {asking && (
+        <div className="space-y-2" role="status" aria-live="polite">
+          <p className="text-xs font-medium text-saffron-700 flex items-center gap-1.5">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>Searching your household ledger...</span>
+          </p>
+          <LoadingSkeleton variant="card" count={1} />
+        </div>
+      )}
 
       {askHistory.length === 0 && !asking ? (
         <EmptyState

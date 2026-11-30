@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -17,7 +17,7 @@ interface EntryFormModalProps {
     counterparty: string | null;
     entryDate: string;
     dueDate: string | null;
-  }) => void;
+  }) => Promise<void> | void;
 }
 
 const ENTRY_TYPE_OPTIONS: { value: EntryType; label: string }[] = [
@@ -47,6 +47,8 @@ export function EntryFormModal({
   const [counterparty, setCounterparty] = useState("");
   const [entryDate, setEntryDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [dueDate, setDueDate] = useState("");
+  const [saving, setSaving] = useState(false);
+  const saveLockRef = useRef(false);
 
   useEffect(() => {
     if (editingEntry) {
@@ -68,32 +70,43 @@ export function EntryFormModal({
     }
   }, [editingEntry, isOpen]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || saveLockRef.current) return;
     const num = Number(amountRupees);
     const amountMinor =
       amountRupees.trim() !== "" && Number.isFinite(num) ? Math.round(num * 100) : null;
 
-    onSave({
-      type,
-      title: title.trim(),
-      description: description.trim(),
-      amountMinor,
-      counterparty: counterparty.trim() || null,
-      entryDate,
-      dueDate: dueDate || null,
-    });
-    onClose();
+    saveLockRef.current = true;
+    setSaving(true);
+    try {
+      await onSave({
+        type,
+        title: title.trim(),
+        description: description.trim(),
+        amountMinor,
+        counterparty: counterparty.trim() || null,
+        entryDate,
+        dueDate: dueDate || null,
+      });
+      onClose();
+    } catch {
+      // Keep form open and preserve values when request fails so user can retry
+    } finally {
+      saveLockRef.current = false;
+      setSaving(false);
+    }
   };
 
   return (
     <Sheet
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
       title={editingEntry ? "Edit Ledger Record" : "Add New Ledger Record"}
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="entry-type" className="block text-sm font-medium text-deep-brown-800">
             Category
@@ -167,11 +180,11 @@ export function EntryFormModal({
         />
 
         <div className="flex items-center gap-2.5 pt-2">
-          <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
+          <Button type="button" variant="secondary" className="flex-1" disabled={saving} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" className="flex-1">
-            {editingEntry ? "Save Changes" : "Add Record"}
+          <Button type="submit" variant="primary" className="flex-1" loading={saving}>
+            {saving ? "Saving..." : editingEntry ? "Save Changes" : "Add Record"}
           </Button>
         </div>
       </form>

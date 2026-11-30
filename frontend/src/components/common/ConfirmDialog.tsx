@@ -9,6 +9,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -20,11 +21,12 @@ export function ConfirmDialog({
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   destructive = false,
+  loading = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   return (
-    <RadixDialog.Root open={isOpen} onOpenChange={(open) => !open && onCancel()}>
+    <RadixDialog.Root open={isOpen} onOpenChange={(open) => !open && !loading && onCancel()}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-[70] bg-deep-brown-950/55 backdrop-blur-xs animate-fade-in" />
         <RadixDialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[75] w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-cream-50 p-6 shadow-glass-lg border border-deep-brown-200 animate-fade-in-scale">
@@ -43,12 +45,13 @@ export function ConfirmDialog({
           </div>
 
           <div className="mt-6 flex items-center justify-end gap-2.5">
-            <Button variant="secondary" size="md" onClick={onCancel}>
+            <Button variant="secondary" size="md" disabled={loading} onClick={onCancel}>
               {cancelLabel}
             </Button>
             <Button
               variant={destructive ? "destructive" : "primary"}
               size="md"
+              loading={loading}
               onClick={onConfirm}
             >
               {confirmLabel}
