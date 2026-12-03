@@ -96,12 +96,24 @@ export async function buildApp(opts: BuildAppOptions = {}) {
     transform: jsonSchemaTransform,
   });
 
+  const allowedOrigins = new Set<string>([webOrigin, publicApiUrl.origin]);
+
   await app.register(fastifyCors, {
-    origin: webOrigin,
-    credentials: true,
-    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language', 'X-Client-Timezone'],
-    exposedHeaders: ['Retry-After'],
+    delegator: (req, callback) => {
+      const reqOrigin = req.headers.origin;
+      const host = req.headers.host;
+      const isSameHost =
+        Boolean(reqOrigin && host) &&
+        (reqOrigin === `https://${host}` || reqOrigin === `http://${host}`);
+
+      callback(null, {
+        origin: !reqOrigin || isSameHost || allowedOrigins.has(reqOrigin),
+        credentials: true,
+        methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language', 'X-Client-Timezone'],
+        exposedHeaders: ['Retry-After'],
+      });
+    },
   });
 
   await app.register(fastifyHelmet, {

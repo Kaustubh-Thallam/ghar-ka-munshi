@@ -158,7 +158,9 @@ export function parseServerEnv(raw: NodeJS.ProcessEnv = process.env): ServerEnv 
   const defaultOrigin = `http://localhost:${parsed.PORT}`;
   return {
     ...parsed,
-    PUBLIC_API_URL: parsed.PUBLIC_API_URL ?? defaultOrigin,
+    PUBLIC_API_URL:
+      parsed.PUBLIC_API_URL ??
+      (process.env.RENDER_EXTERNAL_URL?.trim() || defaultOrigin),
     WEB_ORIGIN: parsed.WEB_ORIGIN ?? defaultOrigin,
     JWT_SECRET: parsed.JWT_SECRET ?? randomBytes(48).toString('hex'),
     TTS_URL_SIGNING_SECRET:
