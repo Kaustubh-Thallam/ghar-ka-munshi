@@ -22,6 +22,7 @@ import { useAuthStore } from "@/hooks/stores/authStore";
 import { useLedgerStore } from "@/hooks/stores/ledgerStore";
 import { usePrefsStore, type FontScale } from "@/hooks/stores/prefsStore";
 import { resolveUiLanguage, translate, useT } from "@/lib/i18n";
+import { getPublicAppOrigin } from "@/lib/urls";
 import { SPOKEN_LANGUAGES } from "@/types/domain";
 
 const ROLE_LABEL_KEYS = {
@@ -53,8 +54,8 @@ export function SettingsPage() {
   const signOutLockRef = useRef(false);
   const langSeqRef = useRef(0);
   const fontSeqRef = useRef(0);
-  const inviteCode = household?.inviteCode || "SHR42M";
-  const inviteLink = `${window.location.origin}/join?code=${inviteCode}`;
+  const inviteCode = household?.inviteCode || "GHAR26";
+  const inviteLink = `${getPublicAppOrigin()}/join?code=${inviteCode}`;
 
   const handleCopyInvite = async () => {
     try {
